@@ -12,15 +12,17 @@ import { showErrorToast } from '../../stores/error-toast';
 
 export function useMergeEditor() {
   const { t } = useTranslation('merge');
-  const { mergeState, abortMerge, refresh, clearMergeState, concludeMerge } = useRepoStore(
+  const { conflict, abortConflict, refresh, concludeConflict } = useRepoStore(
     useShallow(s => ({
-      mergeState: s.mergeState,
-      abortMerge: s.abortMerge,
+      conflict: s.conflict,
+      abortConflict: s.abortConflict,
       refresh: s.refresh,
-      clearMergeState: s.clearMergeState,
-      concludeMerge: s.concludeMerge,
+      concludeConflict: s.concludeConflict,
     })),
   );
+  // The live state empties as files get marked resolved; the editor works
+  // through the files it was opened with.
+  const [session] = useState(conflict);
   const { activeMergeFile, setActiveMergeFile, setActiveView, addToast, confirmDanger } =
     useUiStore(
       useShallow(s => ({
@@ -53,7 +55,7 @@ export function useMergeEditor() {
       .catch(err => showErrorToast(t('loadFailed'), err));
   }, [activeMergeFile, segsByFile, addToast, t]);
 
-  const files = mergeState?.conflictingFiles ?? [];
+  const files = session?.files ?? [];
   const loadedSegs = activeMergeFile ? segsByFile[activeMergeFile] : undefined;
   const segs = loadedSegs ?? [];
   const remaining = segs.filter(s => s.type === 'conflict' && s.choice === null).length;
@@ -79,7 +81,7 @@ export function useMergeEditor() {
   };
 
   const handleMarkResolved = async () => {
-    if (!mergeState || !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving) {
+    if (!session || !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving) {
       return;
     }
     const file = activeMergeFile;
@@ -102,27 +104,32 @@ export function useMergeEditor() {
       }
       setActiveMergeFile(null);
       if (autoCommit) {
-        const concluded = await runAction(() => concludeMerge(), { title: t('common:error') });
-        if (!concluded) return;
+        const concluded = await runAction(() => concludeConflict(session.kind, files), {
+          title: t('common:error'),
+        });
+        if (!concluded) {
+          // A rebase can stop again on its next commit: show the new conflicts.
+          if (useRepoStore.getState().conflict) setActiveView('changes');
+          return;
+        }
         setActiveView('changes');
         addToast({
           variant: 'success',
           title: t('mergeComplete'),
           message: t('mergedMessage', {
-            source: mergeState.sourceBranch,
-            target: mergeState.targetBranch,
+            source: session.theirs,
+            target: session.ours,
           }),
         });
       } else {
-        clearMergeState();
         await refresh();
         setActiveView('changes');
         addToast({
           variant: 'info',
           title: t('conflictsResolved'),
           message: t('commitToFinish', {
-            source: mergeState.sourceBranch,
-            target: mergeState.targetBranch,
+            source: session.theirs,
+            target: session.ours,
           }),
         });
       }
@@ -130,13 +137,13 @@ export function useMergeEditor() {
   };
 
   const handleAbort = async () => {
-    if (saving) return;
+    if (saving || !session) return;
     if (resolved.size > 0) {
       const ok = await confirmDanger(t('abortMerge'), t('abortConfirm'));
       if (!ok) return;
     }
     await track(async () => {
-      const ok = await runAction(() => abortMerge(), { title: t('abortFailed') });
+      const ok = await runAction(() => abortConflict(session.kind), { title: t('abortFailed') });
       if (!ok) return;
       setActiveView('changes');
       addToast({ variant: 'info', title: t('mergeAborted'), message: t('mergeAbortedMessage') });
@@ -146,7 +153,7 @@ export function useMergeEditor() {
   const saveDisabled = !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving;
 
   return {
-    mergeState,
+    session,
     files,
     activeMergeFile,
     setActiveMergeFile,

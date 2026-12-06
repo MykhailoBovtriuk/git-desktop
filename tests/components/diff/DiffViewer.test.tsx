@@ -11,7 +11,7 @@ vi.mock('../../../src/stores/ui-store', () => ({
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
   CheckoutConflictError: class CheckoutConflictError extends Error {},
-  MergeConflictError: class MergeConflictError extends Error {},
+  ConflictError: class ConflictError extends Error {},
 }));
 // Render every row: jsdom has no layout, so the real virtualizer renders
 // nothing.

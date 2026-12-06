@@ -12,6 +12,7 @@ type LoadersSlice = Pick<
   | 'status'
   | 'aheadBehind'
   | 'merging'
+  | 'conflict'
   | 'rebasing'
   | 'stashes'
   | 'hasMoreCommits'
@@ -32,6 +33,7 @@ export const createLoadersSlice: RepoSlice<LoadersSlice> = (set, get) => ({
   status: { staged: [], unstaged: [] },
   aheadBehind: { ahead: 0, behind: 0, upstream: null },
   merging: false,
+  conflict: null,
   rebasing: false,
   stashes: [],
   hasMoreCommits: false,
@@ -78,9 +80,11 @@ export const createLoadersSlice: RepoSlice<LoadersSlice> = (set, get) => ({
           gitApi.getStatus(),
           gitApi.isMerging().catch(() => false),
           gitApi.isRebasing().catch(() => false),
+          gitApi.getConflictState().catch(() => get().conflict),
         ]),
-      ([result, merging, rebasing]) =>
+      ([result, merging, rebasing, conflict]) =>
         set({
+          conflict,
           status: { staged: result.staged, unstaged: result.unstaged },
           aheadBehind: { ahead: result.ahead, behind: result.behind, upstream: result.upstream },
           merging,

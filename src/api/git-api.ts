@@ -2,6 +2,8 @@ import type {
   AheadBehind,
   Commit,
   Branch,
+  ConflictKind,
+  ConflictState,
   GitIdentities,
   GitIdentity,
   GitStatus,
@@ -63,10 +65,11 @@ export const gitApi = {
     invoke<string>('git:get-working-diff', filePath, ignoreWhitespace),
   getStagedDiff: (filePath: string, ignoreWhitespace = false) =>
     invoke<string>('git:get-staged-diff', filePath, ignoreWhitespace),
-  getMergeConflicts: () => invoke<string[]>('git:get-merge-conflicts'),
-  abortMerge: () => invoke<null>('git:abort-merge'),
+  getConflictState: () => invoke<ConflictState | null>('git:get-conflict-state'),
+  abortConflict: (kind: ConflictKind) => invoke<null>('git:abort-conflict', kind),
+  concludeConflict: (kind: ConflictKind, files: string[]) =>
+    invoke<null>('git:conclude-conflict', kind, files),
   isMerging: () => invoke<boolean>('git:is-merging'),
-  concludeMerge: () => invoke<null>('git:conclude-merge'),
   getMergeMessage: () => invoke<string>('git:get-merge-message'),
   markResolved: (filePath: string) => invoke<null>('git:mark-resolved', filePath),
   hasIdentity: () => invoke<boolean>('git:has-identity'),

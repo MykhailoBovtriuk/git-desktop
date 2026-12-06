@@ -20,10 +20,6 @@ export async function isMerging(ctx: GitContext): Promise<boolean> {
   return (await ctx.resolveRef('MERGE_HEAD')) !== null;
 }
 
-export async function concludeMerge(ctx: GitContext): Promise<void> {
-  await ctx.ensureRepo().raw(['commit', '--no-edit']);
-}
-
 export async function getMergeMessage(ctx: GitContext): Promise<string> {
   if (!ctx.repoPath) return '';
   try {
@@ -37,10 +33,6 @@ export async function getMergeMessage(ctx: GitContext): Promise<string> {
 export async function getMergeConflicts(ctx: GitContext): Promise<string[]> {
   const status = await ctx.ensureRepo().status();
   return status.conflicted;
-}
-
-export async function abortMerge(ctx: GitContext): Promise<void> {
-  await ctx.ensureRepo().merge(['--abort']);
 }
 
 export async function markResolved(ctx: GitContext, filePath: string): Promise<void> {

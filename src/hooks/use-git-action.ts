@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../stores/ui-store';
 import { useAccountStore } from '../stores/account-store';
 import { requestOrgAccess, showInLogs } from '../stores/error-toast';
-import { CheckoutConflictError, MergeConflictError, useRepoStore } from '../stores/repo-store';
+import { CheckoutConflictError, ConflictError, useRepoStore } from '../stores/repo-store';
 import { selectSignInHost } from '../stores/repo/selectors';
 import { classifyGitError, type GitErrorAction } from '../lib/git-error-mapper';
 import { errorLogId, errorMessage } from '../lib/error-message';
@@ -61,7 +61,7 @@ export function useGitAction() {
     } catch (err: unknown) {
       // Both conflict errors mean a dedicated modal is already on screen:
       // neither a success nor an error toast belongs next to it.
-      if (err instanceof CheckoutConflictError || err instanceof MergeConflictError) return false;
+      if (err instanceof CheckoutConflictError || err instanceof ConflictError) return false;
       const raw = errorMessage(err);
       const { kind, action } = classifyGitError(err, { host: signInHost, authSource });
       const logId = errorLogId(err);

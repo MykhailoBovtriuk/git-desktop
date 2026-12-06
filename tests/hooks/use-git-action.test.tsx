@@ -19,11 +19,7 @@ import { useGitAction } from '../../src/hooks/use-git-action';
 import { useUiStore } from '../../src/stores/ui-store';
 import { useLogStore } from '../../src/stores/log-store';
 import { useAccountStore } from '../../src/stores/account-store';
-import {
-  CheckoutConflictError,
-  MergeConflictError,
-  useRepoStore,
-} from '../../src/stores/repo-store';
+import { CheckoutConflictError, ConflictError, useRepoStore } from '../../src/stores/repo-store';
 
 const lastToast = () => {
   const { toasts } = useUiStore.getState();
@@ -112,9 +108,9 @@ describe('useGitAction', () => {
     expect(useUiStore.getState().toasts).toHaveLength(0);
   });
 
-  it('swallows MergeConflictError without a toast', async () => {
+  it('swallows ConflictError without a toast', async () => {
     const { result } = renderHook(() => useGitAction());
-    const ok = await result.current(() => Promise.reject(new MergeConflictError()), {
+    const ok = await result.current(() => Promise.reject(new ConflictError()), {
       title: 'Merge',
     });
     expect(ok).toBe(false);

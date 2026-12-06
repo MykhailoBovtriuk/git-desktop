@@ -3,7 +3,6 @@ import { useAccountStore } from '../account-store';
 import { useUiStore } from '../ui-store';
 import type { RepoState, RepoSlice } from './types';
 import { whileCurrent } from './epoch';
-import { mergeStateFrom } from './merge.slice';
 import { errorMessage } from '../../lib/error-message';
 
 type LifecycleSlice = Pick<
@@ -31,7 +30,7 @@ const NO_REPO = {
   remoteUrl: null,
   remoteHost: null,
   remoteProtocol: null,
-  mergeState: null,
+  conflict: null,
 } satisfies Partial<RepoState>;
 
 // Coalesce concurrent refreshes: within one generation, all callers share the
@@ -83,16 +82,6 @@ export const createLifecycleSlice: RepoSlice<LifecycleSlice> = (set, get) => ({
     void useAccountStore
       .getState()
       .refreshAuthSource(opened?.remoteHost ?? null, opened?.remoteProtocol ?? null, root);
-    if (get().merging && !get().mergeState) {
-      try {
-        const conflicts = await gitApi.getMergeConflicts();
-        if (conflicts.length > 0) {
-          const msg = await gitApi.getMergeMessage().catch(() => '');
-          const source = /Merge branch '([^']+)'/.exec(msg)?.[1] ?? '';
-          set({ mergeState: mergeStateFrom(source, get().currentBranch, conflicts) });
-        }
-      } catch {}
-    }
   },
 
   openDialog: async () => {

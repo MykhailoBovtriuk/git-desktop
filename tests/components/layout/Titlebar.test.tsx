@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.mocked(useRepoStore).mockReturnValue({
     currentBranch: 'main',
     repoPath: '/home/me/project',
-    mergeState: null,
+    conflict: null,
     lastRefreshError: null,
     refresh,
     loadStatus,
@@ -51,7 +51,7 @@ describe('Titlebar', () => {
     vi.mocked(useRepoStore).mockReturnValue({
       currentBranch: 'main',
       repoPath: '/home/me/project',
-      mergeState: null,
+      conflict: null,
       lastRefreshError: 'could not resolve host',
       refresh,
       loadStatus,

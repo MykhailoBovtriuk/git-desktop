@@ -14,11 +14,11 @@ import { basenameFromPath } from '../../lib/basename';
 
 export function Titlebar() {
   const { t } = useTranslation('repo');
-  const { currentBranch, repoPath, mergeState, refresh, lastRefreshError } = useRepoStore(
+  const { currentBranch, repoPath, conflict, refresh, lastRefreshError } = useRepoStore(
     useShallow(s => ({
       currentBranch: s.currentBranch,
       repoPath: s.repoPath,
-      mergeState: s.mergeState,
+      conflict: s.conflict,
       refresh: s.refresh,
       lastRefreshError: s.lastRefreshError,
     })),
@@ -49,8 +49,8 @@ export function Titlebar() {
         </div>
         <div ref={branchRef} className="app-no-drag relative min-w-0">
           <button
-            onClick={() => !mergeState && setBranchOpen(o => !o)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface0 hover:bg-surface1 text-sm transition-colors min-w-0 ${mergeState ? 'opacity-40 cursor-not-allowed' : ''}`}
+            onClick={() => !conflict && setBranchOpen(o => !o)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface0 hover:bg-surface1 text-sm transition-colors min-w-0 ${conflict ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             <span className="text-blue shrink-0">●</span>
             <TruncatedText className="text-text">{currentBranch || t('noBranch')}</TruncatedText>

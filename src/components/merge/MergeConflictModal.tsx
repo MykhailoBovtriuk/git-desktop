@@ -7,8 +7,8 @@ import { showErrorToast } from '../../stores/error-toast';
 
 export function MergeConflictModal() {
   const { t } = useTranslation('merge');
-  const { mergeState, abortMerge } = useRepoStore(
-    useShallow(s => ({ mergeState: s.mergeState, abortMerge: s.abortMerge })),
+  const { conflict, abortConflict } = useRepoStore(
+    useShallow(s => ({ conflict: s.conflict, abortConflict: s.abortConflict })),
   );
   const { activeView, setActiveView, setActiveMergeFile, addToast } = useUiStore(
     useShallow(s => ({
@@ -19,11 +19,11 @@ export function MergeConflictModal() {
     })),
   );
 
-  if (!mergeState || activeView === 'merge-editor') return null;
+  if (!conflict || activeView === 'merge-editor') return null;
 
   const handleAbort = async () => {
     try {
-      await abortMerge();
+      await abortConflict(conflict.kind);
       addToast({ variant: 'info', title: t('mergeAborted'), message: t('mergeAbortedMessage') });
     } catch (err: unknown) {
       showErrorToast(t('abortFailed'), err);
@@ -31,7 +31,7 @@ export function MergeConflictModal() {
   };
 
   const handleResolve = () => {
-    setActiveMergeFile(mergeState.conflictingFiles[0]);
+    setActiveMergeFile(conflict.files[0]);
     setActiveView('merge-editor');
   };
 
@@ -40,7 +40,7 @@ export function MergeConflictModal() {
       title={t('mergeConflict')}
       titleVariant="danger"
       level="low"
-      subtitle={t('merging', { source: mergeState.sourceBranch, target: mergeState.targetBranch })}
+      subtitle={t('merging', { source: conflict.theirs, target: conflict.ours })}
       footer={
         <>
           <Button variant="secondary" onClick={handleAbort}>
@@ -53,10 +53,10 @@ export function MergeConflictModal() {
       }
     >
       <p className="text-text text-xs font-medium mb-2">
-        {t('conflictingFilesCount', { count: mergeState.conflictingFiles.length })}
+        {t('conflictingFilesCount', { count: conflict.files.length })}
       </p>
       <div className="bg-mantle rounded-lg p-2 mb-4 max-h-40 overflow-y-auto">
-        {mergeState.conflictingFiles.map(f => (
+        {conflict.files.map(f => (
           <p key={f} className="text-red text-xs py-0.5">
             {f}
           </p>

@@ -34,10 +34,14 @@ export interface AheadBehind {
   upstream: string | null;
 }
 
-export interface MergeState {
-  sourceBranch: string;
-  targetBranch: string;
-  conflictingFiles: string[];
+/** What stopped on conflicts; `stash` covers any unmerged index with no operation in progress. */
+export type ConflictKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stash';
+
+export interface ConflictState {
+  kind: ConflictKind;
+  files: string[];
+  ours: string;
+  theirs: string;
 }
 
 export interface StashEntry {

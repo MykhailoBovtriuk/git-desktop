@@ -3,6 +3,7 @@ import { GitContext } from '../git/context';
 import * as stash from '../git/stash';
 import { assertNonNegativeInteger, assertOptionalString, optionalBoolean } from '../ipc-validators';
 import { wrapLogged, wrapRead } from './wrap';
+import { noteConflicts } from './merge';
 
 function stashDetail(index: unknown): string | undefined {
   return typeof index === 'number' ? `stash@{${index}}` : undefined;
@@ -34,14 +35,14 @@ export function registerStashHandlers(ctx: GitContext) {
   ipcMain.handle('git:stash-apply', (_e, index: number) =>
     wrapLogged('stash-apply', ctx, stashDetail(index), () => {
       assertNonNegativeInteger(index, 'index');
-      return stash.stashApply(ctx, index);
+      return noteConflicts(ctx, () => stash.stashApply(ctx, index));
     }),
   );
 
   ipcMain.handle('git:stash-pop', (_e, index: number) =>
     wrapLogged('stash-pop', ctx, stashDetail(index), () => {
       assertNonNegativeInteger(index, 'index');
-      return stash.stashPop(ctx, index);
+      return noteConflicts(ctx, () => stash.stashPop(ctx, index));
     }),
   );
 

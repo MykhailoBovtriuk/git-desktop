@@ -1,5 +1,6 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
+import { settleConflicts } from './conflict.slice';
 
 type RemoteSlice = Pick<RepoState, 'fetch' | 'pull' | 'push' | 'publishBranch'>;
 
@@ -10,12 +11,7 @@ export const createRemoteSlice: RepoSlice<RemoteSlice> = (_set, get) => ({
       await get().refresh();
     }),
 
-  pull: async () =>
-    get().runOperation(async () => {
-      const result = await gitApi.pull();
-      await get().refresh();
-      return result;
-    }),
+  pull: async () => get().runOperation(() => settleConflicts(get, () => gitApi.pull())),
 
   push: async () =>
     get().runOperation(async () => {

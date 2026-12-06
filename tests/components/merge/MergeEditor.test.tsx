@@ -25,15 +25,10 @@ import { useRepoStore } from '../../../src/stores/repo-store';
 import { gitApi } from '../../../src/api/git-api';
 
 const repoState = {
-  mergeState: {
-    sourceBranch: 'feature',
-    targetBranch: 'main',
-    conflictingFiles: ['a.txt'],
-  },
-  abortMerge: vi.fn(),
+  conflict: { kind: 'merge', files: ['a.txt'], ours: 'main', theirs: 'feature' },
+  abortConflict: vi.fn(),
   refresh: vi.fn(),
-  clearMergeState: vi.fn(),
-  concludeMerge: vi.fn(),
+  concludeConflict: vi.fn(),
 };
 
 const uiState = {
@@ -48,6 +43,7 @@ beforeEach(() => {
   vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
   vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
   (useUiStore as unknown as { getState: () => unknown }).getState = () => uiState;
+  (useRepoStore as unknown as { getState: () => unknown }).getState = () => repoState;
 });
 
 const saveButton = () => screen.getByText('saveMarkResolved').closest('button')!;

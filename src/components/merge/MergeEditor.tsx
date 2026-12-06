@@ -6,7 +6,7 @@ import { MergeFooter } from './MergeFooter';
 
 export function MergeEditor() {
   const m = useMergeEditor();
-  if (!m.mergeState) return null;
+  if (!m.session) return null;
 
   return (
     <div className="h-full flex flex-col">
@@ -17,14 +17,14 @@ export function MergeEditor() {
         onSelect={m.setActiveMergeFile}
       />
       <MergeColumnHeaders
-        targetBranch={m.mergeState.targetBranch}
-        sourceBranch={m.mergeState.sourceBranch}
+        targetBranch={m.session.ours}
+        sourceBranch={m.session.theirs}
         onAll={m.setAll}
       />
       <MergeBody segs={m.segs} setChoice={m.setChoice} />
       <MergeFooter
-        sourceBranch={m.mergeState.sourceBranch}
-        targetBranch={m.mergeState.targetBranch}
+        sourceBranch={m.session.theirs}
+        targetBranch={m.session.ours}
         remaining={m.remaining}
         autoCommit={m.autoCommit}
         toggleAutoCommit={m.toggleAutoCommit}

@@ -1,5 +1,6 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
+import { settleConflicts } from './conflict.slice';
 
 type StashSlice = Pick<RepoState, 'stashSave' | 'stashApply' | 'stashPop' | 'stashDrop'>;
 
@@ -12,17 +13,18 @@ export const createStashSlice: RepoSlice<StashSlice> = (_set, get) => ({
     }),
 
   stashApply: async index =>
-    get().runOperation(async () => {
-      await gitApi.stashApply(index);
-      await get().loadStatus();
-    }),
+    get().runOperation(() =>
+      settleConflicts(get, async () => {
+        await gitApi.stashApply(index);
+      }),
+    ),
 
   stashPop: async index =>
-    get().runOperation(async () => {
-      await gitApi.stashPop(index);
-      await get().loadStashes();
-      await get().loadStatus();
-    }),
+    get().runOperation(() =>
+      settleConflicts(get, async () => {
+        await gitApi.stashPop(index);
+      }),
+    ),
 
   stashDrop: async index =>
     get().runOperation(async () => {

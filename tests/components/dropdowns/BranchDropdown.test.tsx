@@ -8,7 +8,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
   CheckoutConflictError: class CheckoutConflictError extends Error {},
-  MergeConflictError: class MergeConflictError extends Error {},
+  ConflictError: class ConflictError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
 vi.mock('../../../src/stores/account-store', () => ({
@@ -35,14 +35,14 @@ const repoState: any = {
   rebase: vi.fn(),
   deleteBranch: vi.fn(),
   deleteRemoteBranch: vi.fn(),
-  mergeState: null,
+  conflict: null,
   merging: false,
 };
 const uiState: any = { addToast: vi.fn(), requestConfirm: vi.fn(), openNewBranch: vi.fn() };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repoState.mergeState = null;
+  repoState.conflict = null;
   repoState.merging = false;
   repoState.aheadBehind = { ahead: 0, behind: 2, upstream: 'origin/main' };
   repoState.remoteHost = 'github.com';
@@ -58,15 +58,15 @@ describe('BranchDropdown merge lock', () => {
     expect(panel(container).className).not.toContain('pointer-events-none');
   });
 
-  it('is locked when merging even without a mergeState', () => {
+  it('is locked when merging even without conflicts', () => {
     repoState.merging = true;
-    repoState.mergeState = null;
+    repoState.conflict = null;
     const { container } = render(<BranchDropdown onClose={() => {}} />);
     expect(panel(container).className).toContain('pointer-events-none');
   });
 
-  it('is locked when a mergeState is present', () => {
-    repoState.mergeState = { sourceBranch: 'f', targetBranch: 'main', conflictingFiles: ['a'] };
+  it('is locked while conflicts are unresolved', () => {
+    repoState.conflict = { kind: 'merge', files: ['a'], ours: 'main', theirs: 'f' };
     const { container } = render(<BranchDropdown onClose={() => {}} />);
     expect(panel(container).className).toContain('pointer-events-none');
   });

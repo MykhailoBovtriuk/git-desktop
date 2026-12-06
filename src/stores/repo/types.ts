@@ -4,7 +4,8 @@ import type {
   Branch,
   GitStatus,
   AheadBehind,
-  MergeState,
+  ConflictKind,
+  ConflictState,
   RemoteProtocol,
   StashEntry,
   SwitchableProtocol,
@@ -25,7 +26,8 @@ export interface RepoState {
   currentBranch: string;
   status: GitStatus;
   aheadBehind: AheadBehind;
-  mergeState: MergeState | null;
+  /** Read from the repository on every status load, whatever produced the conflict. */
+  conflict: ConflictState | null;
   merging: boolean;
   rebasing: boolean;
   checkoutConflict: { branch: string } | null;
@@ -78,9 +80,8 @@ export interface RepoState {
   createBranch: (name: string, changes: 'bring' | 'leave') => Promise<void>;
   deleteBranch: (branch: string, force?: boolean) => Promise<void>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
-  abortMerge: () => Promise<void>;
-  clearMergeState: () => void;
-  concludeMerge: () => Promise<void>;
+  abortConflict: (kind: ConflictKind) => Promise<void>;
+  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<void>;
   abortRebase: () => Promise<void>;
   continueRebase: () => Promise<void>;
 }

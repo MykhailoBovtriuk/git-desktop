@@ -1,38 +1,60 @@
 import { ipcMain } from 'electron';
 import { GitContext } from '../git/context';
 import * as merge from '../git/merge';
-import { assertString, assertBranchName } from '../ipc-validators';
+import * as conflicts from '../git/conflicts';
+import type { ConflictKind } from '../../src/types';
+import { assertString, assertBranchName, assertStringArray } from '../ipc-validators';
 import { wrapLogged, wrapRead } from './wrap';
 import { markCurrent } from '../log/git-logger';
 
+function assertConflictKind(value: unknown): asserts value is ConflictKind {
+  if (!conflicts.CONFLICT_KINDS.includes(value as ConflictKind)) {
+    throw new Error('Invalid conflict kind');
+  }
+}
+
+// git reports a stopped stash apply or pull on stdout with no stderr, which
+// simple-git takes for success: the log entry would otherwise say so too.
+export async function noteConflicts<T>(ctx: GitContext, run: () => Promise<T>): Promise<T> {
+  const result = await run();
+  const state = await conflicts.getConflictState(ctx).catch(() => null);
+  if (state) {
+    markCurrent({
+      status: 'warning',
+      error: `Stopped on conflicts in ${state.files.length} file(s): ${state.files.join(', ')}`,
+    });
+  }
+  return result;
+}
+
 export function registerMergeHandlers(ctx: GitContext) {
   ipcMain.handle('git:merge', (_e, branch: string) =>
-    wrapLogged('merge', ctx, branch, async () => {
+    wrapLogged('merge', ctx, branch, () => {
       assertBranchName(branch, 'branch');
-      const result = await merge.merge(ctx, branch);
-      if (result.conflicts.length) {
-        markCurrent({
-          status: 'warning',
-          error: `Stopped on conflicts in ${result.conflicts.length} file(s): ${result.conflicts.join(', ')}`,
-        });
-      }
-      return result;
+      return noteConflicts(ctx, () => merge.merge(ctx, branch));
     }),
   );
 
-  ipcMain.handle('git:get-merge-conflicts', () =>
-    wrapRead(ctx, 'conflicts', () => merge.getMergeConflicts(ctx)),
+  ipcMain.handle('git:get-conflict-state', () =>
+    wrapRead(ctx, 'conflicts', () => conflicts.getConflictState(ctx)),
   );
 
-  ipcMain.handle('git:abort-merge', () =>
-    wrapLogged('merge-abort', ctx, undefined, () => merge.abortMerge(ctx)),
+  ipcMain.handle('git:abort-conflict', (_e, kind: ConflictKind) =>
+    wrapLogged('merge-abort', ctx, kind, () => {
+      assertConflictKind(kind);
+      return conflicts.abortConflict(ctx, kind);
+    }),
+  );
+
+  ipcMain.handle('git:conclude-conflict', (_e, kind: ConflictKind, files: string[]) =>
+    wrapLogged('merge-conclude', ctx, kind, () => {
+      assertConflictKind(kind);
+      assertStringArray(files, 'files');
+      return conflicts.concludeConflict(ctx, kind, files);
+    }),
   );
 
   ipcMain.handle('git:is-merging', () => wrapRead(ctx, 'merge state', () => merge.isMerging(ctx)));
-
-  ipcMain.handle('git:conclude-merge', () =>
-    wrapLogged('merge-conclude', ctx, undefined, () => merge.concludeMerge(ctx)),
-  );
 
   ipcMain.handle('git:get-merge-message', () =>
     wrapRead(ctx, 'merge message', () => merge.getMergeMessage(ctx)),
