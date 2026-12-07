@@ -8,5 +8,6 @@
   "conflictingFilesCount_many": "{{count}} конфліктних файлів:",
   "conflictingFilesCount_other": "{{count}} конфліктного файлу:",
   "rebaseAborted": "Перебазування перервано",
-  "rebaseContinued": "Перебазування продовжено"
+  "rebaseContinued": "Перебазування продовжено",
+  "resolveConflicts": "Вирішити конфлікти"
 }

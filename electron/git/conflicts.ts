@@ -1,7 +1,11 @@
 import fs from 'fs/promises';
-import type { ConflictKind, ConflictState } from '../../src/types';
+import type { ConflictFile, ConflictKind, ConflictSide, ConflictState } from '../../src/types';
 import { GitContext } from './context';
 import { continueRebase } from './rebase';
+import { stashDropByHash } from './stash';
+
+// Past this size a file is offered as a whole-file choice, not loaded into the editor.
+const MAX_EDITABLE_BYTES = 5 * 1024 * 1024;
 
 export const CONFLICT_KINDS: readonly ConflictKind[] = [
   'merge',
@@ -83,11 +87,63 @@ async function sides(
   }
 }
 
+/** Stage 2 is our side, 3 theirs; a side missing from the index deleted the file. */
+async function unmergedStages(ctx: GitContext): Promise<Map<string, Set<string>>> {
+  const out = await ctx.ensureRepo().raw(['ls-files', '-u', '-z']);
+  const stages = new Map<string, Set<string>>();
+  for (const entry of out.split('\0')) {
+    const tab = entry.indexOf('\t');
+    if (tab === -1) continue;
+    const stage = entry.slice(0, tab).split(' ')[2];
+    const file = entry.slice(tab + 1);
+    stages.set(file, (stages.get(file) ?? new Set()).add(stage));
+  }
+  return stages;
+}
+
+// Written back as UTF-8 by the editor, so anything that does not survive
+// that round trip unchanged must not be edited as text.
+async function isEditableText(ctx: GitContext, file: string): Promise<boolean> {
+  try {
+    const abs = await ctx.resolveRepoPath(file);
+    if ((await fs.stat(abs)).size > MAX_EDITABLE_BYTES) return false;
+    const bytes = await fs.readFile(abs);
+    if (bytes.subarray(0, 8000).includes(0)) return false;
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getConflictState(ctx: GitContext): Promise<ConflictState | null> {
-  const files = (await ctx.ensureRepo().status()).conflicted;
-  if (!files.length) return null;
+  const stages = await unmergedStages(ctx);
+  if (!stages.size) return null;
+  const files: ConflictFile[] = await Promise.all(
+    [...stages].map(async ([file, has]) => ({
+      path: file,
+      hasOurs: has.has('2'),
+      hasTheirs: has.has('3'),
+      binary: !(await isEditableText(ctx, file)),
+    })),
+  );
   const kind = await detectKind(ctx);
   return { kind, files, ...(await sides(ctx, kind)) };
+}
+
+export async function resolveWith(
+  ctx: GitContext,
+  file: string,
+  side: ConflictSide,
+): Promise<void> {
+  const git = ctx.ensureRepo();
+  const kept = (await unmergedStages(ctx)).get(file)?.has(side === 'ours' ? '2' : '3');
+  if (kept) {
+    await git.raw(['checkout', `--${side}`, '--', file]);
+    await git.raw(['add', '--', file]);
+  } else {
+    await git.raw(['rm', '-q', '--', file]);
+  }
 }
 
 export async function abortConflict(ctx: GitContext, kind: ConflictKind): Promise<void> {
@@ -102,19 +158,24 @@ export async function abortConflict(ctx: GitContext, kind: ConflictKind): Promis
   await git.raw([kind, '--abort']);
 }
 
+/** Whether `dropStash` was dropped: only a stash conclude drops one. */
 export async function concludeConflict(
   ctx: GitContext,
   kind: ConflictKind,
   files: string[],
-): Promise<void> {
-  if (kind === 'rebase') return continueRebase(ctx);
+  dropStash: string | null = null,
+): Promise<boolean> {
   const git = ctx.ensureRepo();
-  if (kind === 'merge') {
+  if (kind === 'rebase') {
+    await continueRebase(ctx);
+  } else if (kind === 'merge') {
     await git.raw(['commit', '--no-edit']);
   } else if (kind === 'stash') {
     // A clean apply leaves changes unstaged; resolving must not stage them either.
     if (files.length) await git.raw(['reset', '-q', '--', ...files]);
+    return dropStash ? stashDropByHash(ctx, dropStash) : false;
   } else {
     await git.raw(['-c', 'core.editor=true', kind, '--continue']);
   }
+  return false;
 }

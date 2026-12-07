@@ -3,6 +3,7 @@ import type {
   Commit,
   Branch,
   ConflictKind,
+  ConflictSide,
   ConflictState,
   GitIdentities,
   GitIdentity,
@@ -67,8 +68,10 @@ export const gitApi = {
     invoke<string>('git:get-staged-diff', filePath, ignoreWhitespace),
   getConflictState: () => invoke<ConflictState | null>('git:get-conflict-state'),
   abortConflict: (kind: ConflictKind) => invoke<null>('git:abort-conflict', kind),
-  concludeConflict: (kind: ConflictKind, files: string[]) =>
-    invoke<null>('git:conclude-conflict', kind, files),
+  concludeConflict: (kind: ConflictKind, files: string[], dropStash: string | null) =>
+    invoke<boolean>('git:conclude-conflict', kind, files, dropStash),
+  resolveWith: (filePath: string, side: ConflictSide) =>
+    invoke<null>('git:resolve-with', filePath, side),
   isMerging: () => invoke<boolean>('git:is-merging'),
   getMergeMessage: () => invoke<string>('git:get-merge-message'),
   markResolved: (filePath: string) => invoke<null>('git:mark-resolved', filePath),
@@ -83,7 +86,7 @@ export const gitApi = {
     invoke<null>('git:stash-save', message, staged, includeUntracked),
   getStashTop: () => invoke<string | null>('git:get-stash-top'),
   stashApply: (index: number) => invoke<null>('git:stash-apply', index),
-  stashPop: (index: number) => invoke<null>('git:stash-pop', index),
+  stashPop: (index: number) => invoke<string | null>('git:stash-pop', index),
   stashDrop: (index: number) => invoke<null>('git:stash-drop', index),
   getStashDiff: (index: number) => invoke<string>('git:get-stash-diff', index),
   onGitChanged: (cb: () => void) => window.electronAPI.onGitChanged(cb),

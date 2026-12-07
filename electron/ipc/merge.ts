@@ -2,8 +2,13 @@ import { ipcMain } from 'electron';
 import { GitContext } from '../git/context';
 import * as merge from '../git/merge';
 import * as conflicts from '../git/conflicts';
-import type { ConflictKind } from '../../src/types';
-import { assertString, assertBranchName, assertStringArray } from '../ipc-validators';
+import type { ConflictKind, ConflictSide } from '../../src/types';
+import {
+  assertString,
+  assertBranchName,
+  assertStringArray,
+  assertCommitHash,
+} from '../ipc-validators';
 import { wrapLogged, wrapRead } from './wrap';
 import { markCurrent } from '../log/git-logger';
 
@@ -21,7 +26,7 @@ export async function noteConflicts<T>(ctx: GitContext, run: () => Promise<T>): 
   if (state) {
     markCurrent({
       status: 'warning',
-      error: `Stopped on conflicts in ${state.files.length} file(s): ${state.files.join(', ')}`,
+      error: `Stopped on conflicts in ${state.files.length} file(s): ${state.files.map(f => f.path).join(', ')}`,
     });
   }
   return result;
@@ -46,11 +51,22 @@ export function registerMergeHandlers(ctx: GitContext) {
     }),
   );
 
-  ipcMain.handle('git:conclude-conflict', (_e, kind: ConflictKind, files: string[]) =>
-    wrapLogged('merge-conclude', ctx, kind, () => {
-      assertConflictKind(kind);
-      assertStringArray(files, 'files');
-      return conflicts.concludeConflict(ctx, kind, files);
+  ipcMain.handle(
+    'git:conclude-conflict',
+    (_e, kind: ConflictKind, files: string[], dropStash: string | null) =>
+      wrapLogged('merge-conclude', ctx, kind, () => {
+        assertConflictKind(kind);
+        assertStringArray(files, 'files');
+        if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
+        return conflicts.concludeConflict(ctx, kind, files, dropStash);
+      }),
+  );
+
+  ipcMain.handle('git:resolve-with', (_e, filePath: string, side: ConflictSide) =>
+    wrapLogged('resolve', ctx, `${filePath} (${side})`, () => {
+      assertString(filePath, 'filePath');
+      if (side !== 'ours' && side !== 'theirs') throw new Error('Invalid conflict side');
+      return conflicts.resolveWith(ctx, filePath, side);
     }),
   );
 

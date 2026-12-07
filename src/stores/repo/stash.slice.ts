@@ -4,7 +4,7 @@ import { settleConflicts } from './conflict.slice';
 
 type StashSlice = Pick<RepoState, 'stashSave' | 'stashApply' | 'stashPop' | 'stashDrop'>;
 
-export const createStashSlice: RepoSlice<StashSlice> = (_set, get) => ({
+export const createStashSlice: RepoSlice<StashSlice> = (set, get) => ({
   stashSave: async (message, staged) =>
     get().runOperation(async () => {
       await gitApi.stashSave(message, staged);
@@ -16,13 +16,14 @@ export const createStashSlice: RepoSlice<StashSlice> = (_set, get) => ({
     get().runOperation(() =>
       settleConflicts(get, async () => {
         await gitApi.stashApply(index);
+        set({ poppedStash: null });
       }),
     ),
 
   stashPop: async index =>
     get().runOperation(() =>
       settleConflicts(get, async () => {
-        await gitApi.stashPop(index);
+        set({ poppedStash: await gitApi.stashPop(index) });
       }),
     ),
 

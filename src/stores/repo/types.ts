@@ -28,6 +28,8 @@ export interface RepoState {
   aheadBehind: AheadBehind;
   /** Read from the repository on every status load, whatever produced the conflict. */
   conflict: ConflictState | null;
+  /** A stash that a pop kept because it stopped on conflicts; dropped once they are resolved. */
+  poppedStash: string | null;
   merging: boolean;
   rebasing: boolean;
   checkoutConflict: { branch: string } | null;
@@ -81,7 +83,8 @@ export interface RepoState {
   deleteBranch: (branch: string, force?: boolean) => Promise<void>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   abortConflict: (kind: ConflictKind) => Promise<void>;
-  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<void>;
+  /** Resolves to whether a popped stash was dropped. */
+  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<boolean>;
   abortRebase: () => Promise<void>;
   continueRebase: () => Promise<void>;
 }

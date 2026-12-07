@@ -28,9 +28,14 @@ export async function settleConflicts<T>(get: () => RepoState, fn: () => Promise
   return result;
 }
 
-type ConflictSlice = Pick<RepoState, 'merge' | 'abortConflict' | 'concludeConflict'>;
+type ConflictSlice = Pick<
+  RepoState,
+  'poppedStash' | 'merge' | 'abortConflict' | 'concludeConflict'
+>;
 
-export const createConflictSlice: RepoSlice<ConflictSlice> = (_set, get) => ({
+export const createConflictSlice: RepoSlice<ConflictSlice> = (set, get) => ({
+  poppedStash: null,
+
   merge: async branch =>
     get().runOperation(() =>
       settleConflicts(get, async () => {
@@ -42,6 +47,7 @@ export const createConflictSlice: RepoSlice<ConflictSlice> = (_set, get) => ({
     get().runOperation(async () => {
       try {
         await gitApi.abortConflict(kind);
+        set({ poppedStash: null });
       } finally {
         await get().refresh();
       }
@@ -50,7 +56,10 @@ export const createConflictSlice: RepoSlice<ConflictSlice> = (_set, get) => ({
   concludeConflict: async (kind, files) =>
     get().runOperation(() =>
       settleConflicts(get, async () => {
-        await gitApi.concludeConflict(kind, files);
+        const drop = kind === 'stash' ? get().poppedStash : null;
+        const dropped = await gitApi.concludeConflict(kind, files, drop);
+        if (kind === 'stash') set({ poppedStash: null });
+        return dropped;
       }),
     ),
 });

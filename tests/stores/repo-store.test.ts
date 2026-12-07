@@ -166,6 +166,32 @@ describe('repo-store', () => {
     await expect(useRepoStore.getState().pull()).rejects.toThrow('divergent branches');
   });
 
+  it('drops the stash a conflicted pop kept once its conflicts are concluded', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    vi.mocked(gitApi.stashPop).mockResolvedValueOnce('abc1234');
+    vi.mocked(gitApi.getConflictState).mockResolvedValueOnce({
+      ...CONFLICT,
+      kind: 'stash',
+    } as any);
+    await useRepoStore
+      .getState()
+      .stashPop(0)
+      .catch(() => {});
+    vi.mocked(gitApi.concludeConflict).mockResolvedValueOnce(true);
+
+    expect(await useRepoStore.getState().concludeConflict('stash', ['src/foo.ts'])).toBe(true);
+    expect(gitApi.concludeConflict).toHaveBeenCalledWith('stash', ['src/foo.ts'], 'abc1234');
+    expect(useRepoStore.getState().poppedStash).toBeNull();
+  });
+
+  it('keeps the stash when a conflicted pop is aborted', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    useRepoStore.setState({ poppedStash: 'abc1234' });
+    await useRepoStore.getState().abortConflict('stash');
+    expect(useRepoStore.getState().poppedStash).toBeNull();
+    expect(gitApi.stashDrop).not.toHaveBeenCalled();
+  });
+
   it('abortConflict aborts by kind and reloads the state', async () => {
     const { gitApi } = await import('../../src/api/git-api');
     useRepoStore.setState({ conflict: CONFLICT as any });

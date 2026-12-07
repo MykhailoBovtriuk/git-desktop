@@ -6,5 +6,6 @@
   "conflictingFilesCount_one": "{{count}} conflicting file:",
   "conflictingFilesCount_other": "{{count}} conflicting files:",
   "rebaseAborted": "Rebase aborted",
-  "rebaseContinued": "Rebase continued"
+  "rebaseContinued": "Rebase continued",
+  "resolveConflicts": "Resolve Conflicts"
 }

@@ -20,31 +20,37 @@ export function MergeConflictModal() {
   );
 
   if (!conflict || activeView === 'merge-editor') return null;
+  const k = `kinds.${conflict.kind}`;
+  const names = { ours: conflict.ours, theirs: conflict.theirs };
 
   const handleAbort = async () => {
     try {
       await abortConflict(conflict.kind);
-      addToast({ variant: 'info', title: t('mergeAborted'), message: t('mergeAbortedMessage') });
+      addToast({
+        variant: 'info',
+        title: t(`${k}.aborted`),
+        message: t(`${k}.abortedMessage`, names),
+      });
     } catch (err: unknown) {
       showErrorToast(t('abortFailed'), err);
     }
   };
 
   const handleResolve = () => {
-    setActiveMergeFile(conflict.files[0]);
+    setActiveMergeFile(conflict.files[0].path);
     setActiveView('merge-editor');
   };
 
   return (
     <Modal
-      title={t('mergeConflict')}
+      title={t(`${k}.title`)}
       titleVariant="danger"
       level="low"
-      subtitle={t('merging', { source: conflict.theirs, target: conflict.ours })}
+      subtitle={t(`${k}.subtitle`, names)}
       footer={
         <>
           <Button variant="secondary" onClick={handleAbort}>
-            {t('abortMerge')}
+            {t(`${k}.abort`)}
           </Button>
           <Button variant="primary" onClick={handleResolve}>
             {t('resolveConflicts')}
@@ -57,8 +63,8 @@ export function MergeConflictModal() {
       </p>
       <div className="bg-mantle rounded-lg p-2 mb-4 max-h-40 overflow-y-auto">
         {conflict.files.map(f => (
-          <p key={f} className="text-red text-xs py-0.5">
-            {f}
+          <p key={f.path} className="text-red text-xs py-0.5">
+            {f.path}
           </p>
         ))}
       </div>

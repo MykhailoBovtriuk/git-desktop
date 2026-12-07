@@ -70,7 +70,7 @@ export const createCheckoutSlice: RepoSlice<CheckoutSlice> = (set, get) => {
             throw new Error('No changes to migrate');
           }
           await gitApi.checkout(branch);
-          await gitApi.stashPop(0);
+          set({ poppedStash: await gitApi.stashPop(0) });
         });
       }),
 

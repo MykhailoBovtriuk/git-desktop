@@ -37,9 +37,20 @@ export interface AheadBehind {
 /** What stopped on conflicts; `stash` covers any unmerged index with no operation in progress. */
 export type ConflictKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stash';
 
+export type ConflictSide = 'ours' | 'theirs';
+
+export interface ConflictFile {
+  path: string;
+  /** False when that side deleted the file. */
+  hasOurs: boolean;
+  hasTheirs: boolean;
+  /** Not safe to edit as UTF-8 text: resolved by picking a whole side. */
+  binary: boolean;
+}
+
 export interface ConflictState {
   kind: ConflictKind;
-  files: string[];
+  files: ConflictFile[];
   ours: string;
   theirs: string;
 }

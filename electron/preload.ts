@@ -38,6 +38,7 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:conclude-conflict',
   'git:get-merge-message',
   'git:mark-resolved',
+  'git:resolve-with',
   'git:get-stash-list',
   'git:stash-save',
   'git:stash-apply',

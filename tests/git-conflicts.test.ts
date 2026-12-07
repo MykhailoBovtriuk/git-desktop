@@ -17,6 +17,7 @@ const sh = (cmd: string, cwd = repo) => execSync(cmd, { cwd, stdio: 'pipe' }).to
 const write = (file: string, content: string, cwd = repo) =>
   fs.writeFileSync(path.join(cwd, file), content);
 const read = (file: string) => fs.readFileSync(path.join(repo, file), 'utf-8');
+const textFile = (file: string) => ({ path: file, hasOurs: true, hasTheirs: true, binary: false });
 const identity = (cwd: string) => {
   sh('git config user.email t@t', cwd);
   sh('git config user.name T', cwd);
@@ -57,7 +58,7 @@ describe('getConflictState', () => {
     await mergeGit.merge(git, 'feature');
     expect(await conflictsGit.getConflictState(git)).toEqual({
       kind: 'merge',
-      files: ['f.txt'],
+      files: [textFile('f.txt')],
       ours: 'main',
       theirs: 'feature',
     });
@@ -73,7 +74,7 @@ describe('getConflictState', () => {
 
     expect(await conflictsGit.getConflictState(git)).toEqual({
       kind: 'stash',
-      files: ['f.txt'],
+      files: [textFile('f.txt')],
       ours: 'main',
       theirs: 'stash',
     });
@@ -108,7 +109,7 @@ describe('getConflictState', () => {
     } catch {}
     expect(await conflictsGit.getConflictState(git)).toEqual({
       kind: 'rebase',
-      files: ['f.txt'],
+      files: [textFile('f.txt')],
       ours: 'feature',
       theirs: 'main',
     });
@@ -177,5 +178,95 @@ describe('concludeConflict', () => {
 
     expect(sh('git rev-parse HEAD')).toBe(head);
     expect(sh('git status --porcelain')).toBe('M f.txt');
+  });
+});
+
+describe('conflicts that are not editable text', () => {
+  const conflictOn = (file: string, ours: () => void, theirs: () => void) => {
+    sh('git checkout -qb feature');
+    theirs();
+    sh(`git add -A && git commit -qm theirs`);
+    sh('git checkout -q main');
+    ours();
+    sh(`git add -A && git commit -qm ours`);
+    return mergeGit.merge(git, 'feature');
+  };
+
+  it('marks a binary file and keeps either side byte for byte', async () => {
+    const bin = (b: number) => Buffer.from([0xff, 0x00, b]);
+    fs.writeFileSync(path.join(repo, 'b.dat'), bin(1));
+    sh('git add b.dat && git commit -qm bin');
+    await conflictOn(
+      'b.dat',
+      () => fs.writeFileSync(path.join(repo, 'b.dat'), bin(2)),
+      () => fs.writeFileSync(path.join(repo, 'b.dat'), bin(3)),
+    );
+
+    const state = await conflictsGit.getConflictState(git);
+    expect(state?.files).toEqual([{ path: 'b.dat', hasOurs: true, hasTheirs: true, binary: true }]);
+
+    await conflictsGit.resolveWith(git, 'b.dat', 'theirs');
+
+    expect(fs.readFileSync(path.join(repo, 'b.dat')).equals(bin(3))).toBe(true);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+  });
+
+  it('treats text that is not UTF-8 as a whole-file choice', async () => {
+    write('l.txt', 'base\n');
+    sh('git add l.txt && git commit -qm latin');
+    await conflictOn(
+      'l.txt',
+      () => fs.writeFileSync(path.join(repo, 'l.txt'), Buffer.from('caf\xe9 ours\n', 'latin1')),
+      () => fs.writeFileSync(path.join(repo, 'l.txt'), Buffer.from('caf\xe9 theirs\n', 'latin1')),
+    );
+    expect((await conflictsGit.getConflictState(git))?.files[0].binary).toBe(true);
+  });
+
+  it('reports which side deleted a file and resolves by deleting it', async () => {
+    await conflictOn(
+      'f.txt',
+      () => write('f.txt', 'changed\n'),
+      () => fs.rmSync(path.join(repo, 'f.txt')),
+    );
+
+    expect((await conflictsGit.getConflictState(git))?.files).toEqual([
+      { path: 'f.txt', hasOurs: true, hasTheirs: false, binary: false },
+    ]);
+
+    await conflictsGit.resolveWith(git, 'f.txt', 'theirs');
+
+    expect(fs.existsSync(path.join(repo, 'f.txt'))).toBe(false);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+  });
+});
+
+describe('stash pop that stops on conflicts', () => {
+  const popIntoConflict = async () => {
+    write('f.txt', 'stashed\n');
+    sh('git stash -q');
+    write('f.txt', 'committed\n');
+    sh('git commit -qam head');
+    return stashGit.stashPop(git, 0);
+  };
+
+  it('returns the kept entry, and concluding drops exactly that one', async () => {
+    write('other.txt', 'x\n');
+    sh('git add other.txt && git stash -q');
+    const kept = await popIntoConflict();
+    expect(kept).toBe(sh('git rev-parse stash@{0}'));
+    write('f.txt', 'resolved\n');
+    await mergeGit.markResolved(git, 'f.txt');
+
+    const dropped = await conflictsGit.concludeConflict(git, 'stash', ['f.txt'], kept);
+
+    expect(dropped).toBe(true);
+    expect(sh('git stash list --format=%H').split('\n')).toEqual([sh('git rev-parse stash@{0}')]);
+    expect(sh('git stash list --format=%H')).not.toContain(kept);
+  });
+
+  it('returns null for a clean pop, which git already dropped', async () => {
+    write('f.txt', 'stashed\n');
+    sh('git stash -q');
+    expect(await stashGit.stashPop(git, 0)).toBeNull();
   });
 });

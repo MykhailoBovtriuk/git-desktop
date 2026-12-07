@@ -31,6 +31,7 @@ const NO_REPO = {
   remoteHost: null,
   remoteProtocol: null,
   conflict: null,
+  poppedStash: null,
 } satisfies Partial<RepoState>;
 
 // Coalesce concurrent refreshes: within one generation, all callers share the
