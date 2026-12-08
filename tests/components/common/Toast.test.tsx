@@ -91,6 +91,25 @@ describe('Toast', () => {
     vi.useRealTimers();
   });
 
+  it('clicking the action dismisses its toast and runs the action', () => {
+    const onClick = vi.fn();
+    const { mockRemoveToast } = setupMocks({
+      toasts: [
+        {
+          id: 'act-2',
+          variant: 'error',
+          title: 'Push failed',
+          message: 'x',
+          action: { label: 'Pull', onClick },
+        } as any,
+      ],
+    });
+    render(<Toast />);
+    fireEvent.click(screen.getByText('Pull'));
+    expect(mockRemoveToast).toHaveBeenCalledWith('act-2');
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it('renders multiple toasts', () => {
     setupMocks({
       toasts: [

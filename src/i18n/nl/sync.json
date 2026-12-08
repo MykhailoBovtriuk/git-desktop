@@ -4,5 +4,14 @@
   "push": "Push",
   "publishBranch": "Branch publiceren",
   "success": "{{op}} geslaagd",
-  "failed": "{{op}} mislukt"
+  "failed": "{{op}} mislukt",
+  "pullStrategy": {
+    "title": "Branches zijn uiteengelopen",
+    "message": "Zowel jij als de remote hebben nieuwe commits op {{branch}}. Hoe moeten ze worden samengevoegd?",
+    "merge": "Merge",
+    "mergeHint": "Beide geschiedenissen behouden en samenvoegen met een merge-commit",
+    "rebase": "Rebase",
+    "rebaseHint": "Je commits boven op die van de remote zetten voor een rechte geschiedenis",
+    "remember": "Onthouden voor deze repository"
+  }
 }

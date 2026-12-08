@@ -18,7 +18,15 @@ function ToastItem({ toast }: { toast: ToastType }) {
       variant={toast.variant}
       title={toast.title}
       message={toast.message}
-      action={toast.action}
+      action={
+        toast.action && {
+          label: toast.action.label,
+          onClick: () => {
+            removeToast(toast.id);
+            toast.action!.onClick();
+          },
+        }
+      }
       details={toast.details}
       onDismiss={() => removeToast(toast.id)}
     />

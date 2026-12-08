@@ -39,6 +39,8 @@ export type ConflictKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stas
 
 export type ConflictSide = 'ours' | 'theirs';
 
+export type PullMode = 'merge' | 'rebase';
+
 export interface ConflictFile {
   path: string;
   /** False when that side deleted the file. */

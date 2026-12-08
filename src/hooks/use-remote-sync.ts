@@ -12,6 +12,7 @@ export function useRemoteSync() {
   const actions: Record<SyncOp, () => Promise<unknown>> = useRepoStore(
     useShallow(s => ({ fetch: s.fetch, pull: s.pull, push: s.push, publish: s.publishBranch })),
   );
+  const withStashedChanges = useRepoStore(s => s.withStashedChanges);
   const runAction = useGitAction();
   const [, track] = useBusy();
   const [loading, setLoading] = useState<SyncOp | null>(null);
@@ -26,6 +27,8 @@ export function useRemoteSync() {
           successTitle: label,
           success: result =>
             op === 'pull' && typeof result === 'string' ? result : t('success', { op: label }),
+          retryWithStash:
+            op === 'pull' ? () => withStashedChanges('pull', actions.pull) : undefined,
         });
       } finally {
         setLoading(null);

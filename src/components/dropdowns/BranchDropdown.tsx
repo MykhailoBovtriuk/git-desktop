@@ -57,7 +57,9 @@ export function BranchDropdown({ onClose }: BranchDropdownProps) {
       ahead={b.current ? aheadBehind.ahead : 0}
       behind={b.current ? aheadBehind.behind : 0}
       onCheckout={() => handle(() => checkout(b.name), t('switchedTo', { name: b.name }))}
-      onMerge={() => handle(() => merge(b.name), t('merged', { name: b.name }))}
+      onMerge={() =>
+        handle(() => merge(b.name), t('merged', { name: b.name }), `merging ${b.name}`)
+      }
       onRebase={() => handle(() => rebase(b.name), t('rebasedOnto', { name: b.name }))}
       onDelete={() => (b.remote ? confirmDeleteRemote(b.name) : confirmDeleteLocal(b.name))}
     />

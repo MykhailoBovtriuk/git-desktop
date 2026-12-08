@@ -28,13 +28,35 @@ export async function settleConflicts<T>(get: () => RepoState, fn: () => Promise
   return result;
 }
 
+export class ConflictMarkersError extends Error {
+  constructor(readonly files: string[]) {
+    super(`Conflict markers left in ${files.join(', ')}`);
+    this.name = 'ConflictMarkersError';
+  }
+}
+
 type ConflictSlice = Pick<
   RepoState,
-  'poppedStash' | 'merge' | 'abortConflict' | 'concludeConflict'
+  | 'poppedStash'
+  | 'parkedStash'
+  | 'merge'
+  | 'abortConflict'
+  | 'concludeConflict'
+  | 'withStashedChanges'
 >;
+
+async function restoreParked(get: () => RepoState, set: (p: Partial<RepoState>) => void) {
+  const sha = get().parkedStash;
+  if (!sha) return;
+  set({ parkedStash: null });
+  await settleConflicts(get, async () => {
+    set({ poppedStash: await gitApi.stashPopByHash(sha) });
+  });
+}
 
 export const createConflictSlice: RepoSlice<ConflictSlice> = (set, get) => ({
   poppedStash: null,
+  parkedStash: null,
 
   merge: async branch =>
     get().runOperation(() =>
@@ -51,6 +73,7 @@ export const createConflictSlice: RepoSlice<ConflictSlice> = (set, get) => ({
       } finally {
         await get().refresh();
       }
+      await restoreParked(get, set);
     }),
 
   concludeConflict: async (kind, files) =>
@@ -60,6 +83,27 @@ export const createConflictSlice: RepoSlice<ConflictSlice> = (set, get) => ({
         const dropped = await gitApi.concludeConflict(kind, files, drop);
         if (kind === 'stash') set({ poppedStash: null });
         return dropped;
+      }).then(async dropped => {
+        await restoreParked(get, set);
+        return dropped;
       }),
     ),
+
+  withStashedChanges: async (label, op) =>
+    get().runOperation(async () => {
+      const before = await gitApi.getStashTop();
+      await gitApi.stashSave(`Auto-stash before ${label}`);
+      const after = await gitApi.getStashTop();
+      set({ parkedStash: after && after !== before ? after : null });
+      let result;
+      try {
+        result = await op();
+      } catch (err) {
+        // Stopped on conflicts: the changes come back once those are concluded or aborted.
+        if (!(err instanceof ConflictError)) await restoreParked(get, set);
+        throw err;
+      }
+      await restoreParked(get, set);
+      return result;
+    }),
 });

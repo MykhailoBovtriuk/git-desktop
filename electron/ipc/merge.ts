@@ -62,6 +62,13 @@ export function registerMergeHandlers(ctx: GitContext) {
       }),
   );
 
+  ipcMain.handle('git:files-with-conflict-markers', (_e, paths: string[]) =>
+    wrapRead(ctx, 'conflict markers', () => {
+      assertStringArray(paths, 'paths');
+      return conflicts.filesWithConflictMarkers(ctx, paths);
+    }),
+  );
+
   ipcMain.handle('git:resolve-with', (_e, filePath: string, side: ConflictSide) =>
     wrapLogged('resolve', ctx, `${filePath} (${side})`, () => {
       assertString(filePath, 'filePath');

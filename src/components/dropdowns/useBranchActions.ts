@@ -7,26 +7,29 @@ import { errorMessage } from '../../lib/error-message';
 
 export function useBranchActions(onClose: () => void) {
   const { t } = useTranslation('branches');
-  const { checkout, merge, rebase, deleteBranch, deleteRemoteBranch } = useRepoStore(
-    useShallow(s => ({
-      checkout: s.checkout,
-      merge: s.merge,
-      rebase: s.rebase,
-      deleteBranch: s.deleteBranch,
-      deleteRemoteBranch: s.deleteRemoteBranch,
-    })),
-  );
+  const { checkout, merge, rebase, deleteBranch, deleteRemoteBranch, withStashedChanges } =
+    useRepoStore(
+      useShallow(s => ({
+        withStashedChanges: s.withStashedChanges,
+        checkout: s.checkout,
+        merge: s.merge,
+        rebase: s.rebase,
+        deleteBranch: s.deleteBranch,
+        deleteRemoteBranch: s.deleteRemoteBranch,
+      })),
+    );
   const { addToast, confirmDanger } = useUiStore(
     useShallow(s => ({ addToast: s.addToast, confirmDanger: s.confirmDanger })),
   );
   const runAction = useGitAction();
 
-  const handle = async (action: () => Promise<void>, successMsg: string) => {
+  const handle = async (action: () => Promise<void>, successMsg: string, stashLabel?: string) => {
     onClose();
     await runAction(action, {
       title: t('common:error'),
       successTitle: t('common:done'),
       success: successMsg,
+      retryWithStash: stashLabel ? () => withStashedChanges(stashLabel, action) : undefined,
     });
   };
 

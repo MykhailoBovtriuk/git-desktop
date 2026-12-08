@@ -11,6 +11,8 @@ vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
   CheckoutConflictError: class CheckoutConflictError extends Error {},
   ConflictError: class ConflictError extends Error {},
+  ConflictMarkersError: class ConflictMarkersError extends Error {},
+  DivergentPullError: class DivergentPullError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({
   useUiStore: vi.fn(),

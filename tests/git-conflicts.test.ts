@@ -270,3 +270,50 @@ describe('stash pop that stops on conflicts', () => {
     expect(await stashGit.stashPop(git, 0)).toBeNull();
   });
 });
+
+describe('pull on diverged branches', () => {
+  const diverge = () => {
+    const origin = path.join(root, 'origin.git');
+    sh(`git init -q --bare -b main ${origin}`, root);
+    sh(`git remote add origin ${origin} && git push -q -u origin main`);
+    const other = path.join(root, 'other');
+    sh(`git clone -q ${origin} other`, root);
+    identity(other);
+    write('g.txt', 'theirs\n', other);
+    sh('git add g.txt && git commit -qm theirs && git push -q', other);
+    write('h.txt', 'mine\n');
+    sh('git add h.txt && git commit -qm mine');
+  };
+
+  it('merges or rebases as asked, whatever pull.rebase says', async () => {
+    diverge();
+    sh('git config pull.rebase true');
+    await remoteGit.pull(git, 'merge').catch(() => {});
+    expect(sh('git log -1 --format=%P').split(' ')).toHaveLength(2);
+  });
+
+  it('rebases as asked into a straight history', async () => {
+    diverge();
+    await remoteGit.pull(git, 'rebase').catch(() => {});
+    expect(sh('git log --format=%s')).toBe('mine\ntheirs\ninit');
+  });
+
+  it('remembers the choice in the repository config', async () => {
+    await remoteGit.setPullRebase(git, true);
+    expect(sh('git config --local pull.rebase')).toBe('true');
+  });
+});
+
+describe('filesWithConflictMarkers', () => {
+  it('names only unmerged files that still hold markers', async () => {
+    divergeOnFeature();
+    write('clean.txt', '<<<<<<< not a conflict, not unmerged\n>>>>>>> x\n');
+    await mergeGit.merge(git, 'feature');
+    expect(await conflictsGit.filesWithConflictMarkers(git, ['f.txt', 'clean.txt'])).toEqual([
+      'f.txt',
+    ]);
+
+    write('f.txt', 'resolved\n');
+    expect(await conflictsGit.filesWithConflictMarkers(git, ['f.txt'])).toEqual([]);
+  });
+});

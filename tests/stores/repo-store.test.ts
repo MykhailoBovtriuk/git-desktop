@@ -36,6 +36,9 @@ vi.mock('../../src/api/git-api', () => ({
     deleteBranch: vi.fn().mockResolvedValue(null),
     abortConflict: vi.fn().mockResolvedValue(null),
     concludeConflict: vi.fn().mockResolvedValue(null),
+    setPullRebase: vi.fn().mockResolvedValue(null),
+    filesWithConflictMarkers: vi.fn().mockResolvedValue([]),
+    stashPopByHash: vi.fn().mockResolvedValue(null),
     hasIdentity: vi.fn().mockResolvedValue(true),
     getStashList: vi.fn().mockResolvedValue([]),
     getStashTop: vi.fn().mockResolvedValue(null),
@@ -91,6 +94,9 @@ describe('repo-store', () => {
       status: { staged: [], unstaged: [] },
       aheadBehind: { ahead: 0, behind: 0, upstream: null },
       conflict: null,
+      parkedStash: null,
+      poppedStash: null,
+      divergentPull: false,
       hasMoreCommits: false,
       loadingMoreCommits: false,
       lastRefreshError: null,
@@ -162,8 +168,69 @@ describe('repo-store', () => {
 
   it('a failure without conflicts keeps its own error', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    vi.mocked(gitApi.pull).mockRejectedValueOnce(new Error('divergent branches'));
-    await expect(useRepoStore.getState().pull()).rejects.toThrow('divergent branches');
+    vi.mocked(gitApi.pull).mockRejectedValueOnce(new Error('Could not resolve host'));
+    await expect(useRepoStore.getState().pull()).rejects.toThrow('Could not resolve host');
+  });
+
+  it('a pull on diverged branches asks how to combine them instead of failing', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    const { DivergentPullError } = await import('../../src/stores/repo-store');
+    vi.mocked(gitApi.pull).mockRejectedValueOnce(
+      new Error('fatal: Need to specify how to reconcile divergent branches.'),
+    );
+    await expect(useRepoStore.getState().pull()).rejects.toBeInstanceOf(DivergentPullError);
+    expect(useRepoStore.getState().divergentPull).toBe(true);
+  });
+
+  it('pullWith pulls with the chosen mode and can remember it', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    useRepoStore.setState({ divergentPull: true });
+    await useRepoStore.getState().pullWith('rebase', true);
+    expect(gitApi.setPullRebase).toHaveBeenCalledWith(true);
+    expect(gitApi.pull).toHaveBeenCalledWith('rebase');
+    expect(useRepoStore.getState().divergentPull).toBe(false);
+  });
+
+  it('stageFiles keeps files with conflict markers out and reports them', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    const { ConflictMarkersError } = await import('../../src/stores/repo-store');
+    useRepoStore.setState({ conflict: CONFLICT as any });
+    vi.mocked(gitApi.filesWithConflictMarkers).mockResolvedValueOnce(['src/foo.ts']);
+
+    const err = await useRepoStore
+      .getState()
+      .stageFiles(['src/foo.ts', 'ok.ts'])
+      .catch(e => e);
+
+    expect(err).toBeInstanceOf(ConflictMarkersError);
+    expect(err.files).toEqual(['src/foo.ts']);
+    expect(gitApi.stageFiles).toHaveBeenCalledWith(['ok.ts']);
+  });
+
+  it('withStashedChanges brings the changes back after the operation', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    vi.mocked(gitApi.getStashTop).mockResolvedValueOnce(null).mockResolvedValueOnce('parked1');
+    const op = vi.fn().mockResolvedValue('done');
+
+    expect(await useRepoStore.getState().withStashedChanges('pull', op)).toBe('done');
+    expect(gitApi.stashPopByHash).toHaveBeenCalledWith('parked1');
+    expect(useRepoStore.getState().parkedStash).toBeNull();
+  });
+
+  it('withStashedChanges keeps the changes parked while the operation is stopped on conflicts', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    const { ConflictError } = await import('../../src/stores/repo-store');
+    vi.mocked(gitApi.getStashTop).mockResolvedValueOnce(null).mockResolvedValueOnce('parked1');
+    const op = vi.fn().mockRejectedValue(new ConflictError());
+
+    await expect(useRepoStore.getState().withStashedChanges('pull', op)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(gitApi.stashPopByHash).not.toHaveBeenCalled();
+    expect(useRepoStore.getState().parkedStash).toBe('parked1');
+
+    await useRepoStore.getState().abortConflict('merge');
+    expect(gitApi.stashPopByHash).toHaveBeenCalledWith('parked1');
   });
 
   it('drops the stash a conflicted pop kept once its conflicts are concluded', async () => {

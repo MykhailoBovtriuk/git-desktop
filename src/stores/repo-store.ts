@@ -17,7 +17,8 @@ import { createStashSlice } from './repo/stash.slice';
 
 export { LOG_PAGE_SIZE } from './repo/types';
 export { CheckoutConflictError } from './repo/checkout.slice';
-export { ConflictError } from './repo/conflict.slice';
+export { ConflictError, ConflictMarkersError } from './repo/conflict.slice';
+export { DivergentPullError } from './repo/remote.slice';
 export type { RepoState } from './repo/types';
 
 export const useRepoStore = create<RepoState>()(

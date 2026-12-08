@@ -6,6 +6,7 @@ import type {
   AheadBehind,
   ConflictKind,
   ConflictState,
+  PullMode,
   RemoteProtocol,
   StashEntry,
   SwitchableProtocol,
@@ -30,6 +31,10 @@ export interface RepoState {
   conflict: ConflictState | null;
   /** A stash that a pop kept because it stopped on conflicts; dropped once they are resolved. */
   poppedStash: string | null;
+  /** Local changes set aside so a merge or pull could run; restored when it is over. */
+  parkedStash: string | null;
+  /** A pull stopped because both sides have new commits and git has no pull.rebase. */
+  divergentPull: boolean;
   merging: boolean;
   rebasing: boolean;
   checkoutConflict: { branch: string } | null;
@@ -70,6 +75,10 @@ export interface RepoState {
   commit: (message: string) => Promise<void>;
   fetch: () => Promise<void>;
   pull: () => Promise<string>;
+  pullWith: (mode: PullMode, remember: boolean) => Promise<string>;
+  cancelDivergentPull: () => void;
+  /** Stashes local changes, runs `op`, then brings the changes back. */
+  withStashedChanges: <T>(label: string, op: () => Promise<T>) => Promise<T>;
   push: () => Promise<void>;
   publishBranch: () => Promise<void>;
   checkout: (branch: string) => Promise<void>;

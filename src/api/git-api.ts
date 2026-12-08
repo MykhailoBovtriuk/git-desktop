@@ -8,6 +8,7 @@ import type {
   GitIdentities,
   GitIdentity,
   GitStatus,
+  PullMode,
   RemoteProtocol,
   StashEntry,
   SwitchableProtocol,
@@ -35,7 +36,8 @@ export const gitApi = {
   discardChanges: (paths: string[]) => invoke<null>('git:discard-changes', paths),
   commit: (message: string) => invoke<string>('git:commit', message),
   fetch: () => invoke<null>('git:fetch'),
-  pull: () => invoke<string>('git:pull'),
+  pull: (mode: PullMode | null = null) => invoke<string>('git:pull', mode),
+  setPullRebase: (rebase: boolean) => invoke<null>('git:set-pull-rebase', rebase),
   push: () => invoke<null>('git:push'),
   switchRemoteProtocol: (to: SwitchableProtocol) =>
     invoke<{ url: string | null; host: string | null; protocol: RemoteProtocol | null }>(
@@ -70,6 +72,8 @@ export const gitApi = {
   abortConflict: (kind: ConflictKind) => invoke<null>('git:abort-conflict', kind),
   concludeConflict: (kind: ConflictKind, files: string[], dropStash: string | null) =>
     invoke<boolean>('git:conclude-conflict', kind, files, dropStash),
+  filesWithConflictMarkers: (paths: string[]) =>
+    invoke<string[]>('git:files-with-conflict-markers', paths),
   resolveWith: (filePath: string, side: ConflictSide) =>
     invoke<null>('git:resolve-with', filePath, side),
   isMerging: () => invoke<boolean>('git:is-merging'),
@@ -87,6 +91,7 @@ export const gitApi = {
   getStashTop: () => invoke<string | null>('git:get-stash-top'),
   stashApply: (index: number) => invoke<null>('git:stash-apply', index),
   stashPop: (index: number) => invoke<string | null>('git:stash-pop', index),
+  stashPopByHash: (sha: string) => invoke<string | null>('git:stash-pop-hash', sha),
   stashDrop: (index: number) => invoke<null>('git:stash-drop', index),
   getStashDiff: (index: number) => invoke<string>('git:get-stash-diff', index),
   onGitChanged: (cb: () => void) => window.electronAPI.onGitChanged(cb),

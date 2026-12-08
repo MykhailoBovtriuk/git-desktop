@@ -131,6 +131,24 @@ export async function getConflictState(ctx: GitContext): Promise<ConflictState |
   return { kind, files, ...(await sides(ctx, kind)) };
 }
 
+const START_MARKER = /^<{7}(?: |\r?$)/m;
+const END_MARKER = /^>{7}(?: |\r?$)/m;
+
+/** Unmerged files among `paths` whose text still holds conflict markers. */
+export async function filesWithConflictMarkers(
+  ctx: GitContext,
+  paths: string[],
+): Promise<string[]> {
+  const unmerged = await unmergedStages(ctx);
+  const marked: string[] = [];
+  for (const file of paths) {
+    if (!unmerged.has(file) || !(await isEditableText(ctx, file))) continue;
+    const text = await fs.readFile(await ctx.resolveRepoPath(file), 'utf-8');
+    if (START_MARKER.test(text) && END_MARKER.test(text)) marked.push(file);
+  }
+  return marked;
+}
+
 export async function resolveWith(
   ctx: GitContext,
   file: string,

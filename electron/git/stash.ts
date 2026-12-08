@@ -55,6 +55,11 @@ export async function stashPop(ctx: GitContext, index: number): Promise<string |
 }
 
 // By hash, not index: entries shift as others are pushed or dropped.
+export async function stashPopByHash(ctx: GitContext, sha: string): Promise<string | null> {
+  const index = await stashIndexOf(ctx, sha);
+  return index === null ? null : stashPop(ctx, index);
+}
+
 export async function stashDropByHash(ctx: GitContext, sha: string): Promise<boolean> {
   const index = await stashIndexOf(ctx, sha);
   if (index === null) return false;

@@ -1,5 +1,6 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
+import { ConflictMarkersError } from './conflict.slice';
 
 type StagingSlice = Pick<
   RepoState,
@@ -7,9 +8,14 @@ type StagingSlice = Pick<
 >;
 
 export const createStagingSlice: RepoSlice<StagingSlice> = (_set, get) => ({
+  // Staging a conflicted file is how git marks it resolved; with markers
+  // still in it, they would go into the next commit.
   stageFiles: async paths => {
-    await gitApi.stageFiles(paths);
+    const marked = get().conflict ? await gitApi.filesWithConflictMarkers(paths) : [];
+    const rest = paths.filter(p => !marked.includes(p));
+    if (rest.length) await gitApi.stageFiles(rest);
     await get().loadStatus();
+    if (marked.length) throw new ConflictMarkersError(marked);
   },
 
   unstageFiles: async paths => {

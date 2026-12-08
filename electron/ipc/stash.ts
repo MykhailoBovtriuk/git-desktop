@@ -1,7 +1,12 @@
 import { ipcMain } from 'electron';
 import { GitContext } from '../git/context';
 import * as stash from '../git/stash';
-import { assertNonNegativeInteger, assertOptionalString, optionalBoolean } from '../ipc-validators';
+import {
+  assertCommitHash,
+  assertNonNegativeInteger,
+  assertOptionalString,
+  optionalBoolean,
+} from '../ipc-validators';
 import { wrapLogged, wrapRead } from './wrap';
 import { noteConflicts } from './merge';
 
@@ -43,6 +48,13 @@ export function registerStashHandlers(ctx: GitContext) {
     wrapLogged('stash-pop', ctx, stashDetail(index), () => {
       assertNonNegativeInteger(index, 'index');
       return noteConflicts(ctx, () => stash.stashPop(ctx, index));
+    }),
+  );
+
+  ipcMain.handle('git:stash-pop-hash', (_e, sha: string) =>
+    wrapLogged('stash-pop', ctx, sha, () => {
+      assertCommitHash(sha, 'sha');
+      return noteConflicts(ctx, () => stash.stashPopByHash(ctx, sha));
     }),
   );
 

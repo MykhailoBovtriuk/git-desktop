@@ -7,12 +7,14 @@ export type GitErrorKind =
   | 'noUpstream'
   | 'conflict'
   | 'uncommitted'
+  | 'divergent'
+  | 'pushRejected'
   | 'notRepo'
   | 'network'
   | 'hook'
   | 'unknown';
 
-export type GitErrorAction = 'publishBranch' | 'signIn' | 'requestOrgAccess';
+export type GitErrorAction = 'publishBranch' | 'signIn' | 'requestOrgAccess' | 'pull';
 
 interface ClassifiedGitError {
   kind: GitErrorKind;
@@ -60,9 +62,19 @@ const RULES: Rule[] = [
   },
   {
     kind: 'uncommitted',
-    re: /would be overwritten by (checkout|merge|rebase)|commit your changes or stash|local changes to the following/i,
+    re: /would be overwritten by (checkout|merge|rebase)|commit your changes or stash|local changes to the following|cannot pull with rebase: you have unstaged changes/i,
   },
-  { kind: 'conflict', re: /conflict|automatic merge failed|needs merge|fix conflicts/i },
+  { kind: 'divergent', re: /divergent branches|need to specify how to reconcile/i },
+  {
+    kind: 'pushRejected',
+    action: 'pull',
+    re: /\[rejected\].*\((fetch first|non-fast-forward)\)|updates were rejected because/i,
+  },
+  // Not a bare "conflict": that also matches a path or branch named so.
+  {
+    kind: 'conflict',
+    re: /CONFLICT \(|merge conflict|automatic merge failed|needs merge|fix conflicts|resolve all conflicts/i,
+  },
   {
     kind: 'hook',
     re: /hook (declined|failed|returned)|pre-commit|pre-push|prepare-commit-msg|commit-msg hook/i,

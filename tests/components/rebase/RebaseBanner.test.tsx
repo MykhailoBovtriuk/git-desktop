@@ -13,6 +13,8 @@ vi.mock('../../../src/stores/repo-store', () => ({
   // useGitAction imports this; provide a real class so instanceof checks work.
   CheckoutConflictError: class CheckoutConflictError extends Error {},
   ConflictError: class ConflictError extends Error {},
+  ConflictMarkersError: class ConflictMarkersError extends Error {},
+  DivergentPullError: class DivergentPullError extends Error {},
 }));
 
 import { RebaseBanner } from '../../../src/components/rebase/RebaseBanner';

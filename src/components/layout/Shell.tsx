@@ -14,6 +14,7 @@ import { MergeEditor } from '../merge/MergeEditor';
 import { MergeConflictModal } from '../merge/MergeConflictModal';
 import { RebaseBanner } from '../rebase/RebaseBanner';
 import { CheckoutConflictModal } from '../checkout/CheckoutConflictModal';
+import { PullStrategyModal } from '../sync/PullStrategyModal';
 import { NewBranchModal } from '../branches/NewBranchModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { StashView } from '../stash/StashView';
@@ -123,6 +124,7 @@ export function Shell() {
       <Footer />
       <MergeConflictModal />
       <CheckoutConflictModal />
+      <PullStrategyModal />
       <NewBranchModal />
       <ConnectionModal />
       <GlobalOverlays />

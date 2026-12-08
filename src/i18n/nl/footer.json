@@ -13,6 +13,8 @@
     "notRepo": "Deze map is geen Git-repository.",
     "network": "Kon de remote niet bereiken. Controleer je netwerkverbinding.",
     "hook": "Een Git-hook heeft de bewerking geblokkeerd. Zie de uitvoer van de hook voor details.",
+    "divergent": "Je branch en de remote hebben allebei nieuwe commits.",
+    "pushRejected": "De remote heeft commits die jij nog niet hebt. Pull ze eerst en push dan.",
     "unknown": ""
   },
   "signIn": "Inloggen",
@@ -24,5 +26,9 @@
     "viaSsh": "ssh-sleutel",
     "viaSystemHint": "Git authenticeert bij deze server met een credential die al in je systeemopslag staat. Deze app heeft hem niet aangemaakt.",
     "viaSshHint": "Deze remote gebruikt SSH, dus git authenticeert met je sleutel. Inloggen verandert hier niets."
-  }
+  },
+  "markersLeft_one": "{{file}} bevat nog conflictmarkeringen en is niet gestaged.",
+  "markersLeft_other": "{{count}} bestanden bevatten nog conflictmarkeringen en zijn niet gestaged.",
+  "resolve": "Oplossen",
+  "stashAndRetry": "Stashen en opnieuw"
 }

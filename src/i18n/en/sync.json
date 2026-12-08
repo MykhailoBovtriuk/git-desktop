@@ -4,5 +4,14 @@
   "push": "Push",
   "publishBranch": "Publish branch",
   "success": "{{op}} successful",
-  "failed": "{{op}} failed"
+  "failed": "{{op}} failed",
+  "pullStrategy": {
+    "title": "Branches have diverged",
+    "message": "Both you and the remote have new commits on {{branch}}. How should they be combined?",
+    "merge": "Merge",
+    "mergeHint": "Keep both histories and join them with a merge commit",
+    "rebase": "Rebase",
+    "rebaseHint": "Put your commits on top of the remote ones for a straight history",
+    "remember": "Remember for this repository"
+  }
 }
