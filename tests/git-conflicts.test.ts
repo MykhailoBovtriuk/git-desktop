@@ -21,9 +21,11 @@ const write = (file: string, content: string, cwd = repo) =>
   fs.writeFileSync(path.join(cwd, file), content);
 const read = (file: string) => fs.readFileSync(path.join(repo, file), 'utf-8');
 const textFile = (file: string) => ({ path: file, hasOurs: true, hasTheirs: true, binary: false });
-const identity = (cwd: string) => {
+// Git for Windows turns on core.autocrlf, which would rewrite the files these tests read back.
+const configRepo = (cwd: string) => {
   sh('git config user.email t@t', cwd);
   sh('git config user.name T', cwd);
+  sh('git config core.autocrlf false', cwd);
 };
 
 beforeEach(async () => {
@@ -31,7 +33,7 @@ beforeEach(async () => {
   repo = path.join(root, 'repo');
   fs.mkdirSync(repo);
   sh('git init -q -b main');
-  identity(repo);
+  configRepo(repo);
   write('f.txt', 'base\n');
   sh('git add . && git commit -qm init');
   git = new GitContext();
@@ -87,9 +89,10 @@ describe('getConflictState', () => {
     const origin = path.join(root, 'origin.git');
     sh(`git init -q --bare -b main ${origin}`, root);
     sh(`git remote add origin ${origin} && git push -q -u origin main`);
+    sh('git remote set-head origin main');
     const other = path.join(root, 'other');
     sh(`git clone -q ${origin} other`, root);
-    identity(other);
+    configRepo(other);
     write('f.txt', 'theirs\n', other);
     sh('git commit -qam theirs && git push -q', other);
     write('f.txt', 'mine\n');
@@ -279,9 +282,10 @@ describe('pull on diverged branches', () => {
     const origin = path.join(root, 'origin.git');
     sh(`git init -q --bare -b main ${origin}`, root);
     sh(`git remote add origin ${origin} && git push -q -u origin main`);
+    sh('git remote set-head origin main');
     const other = path.join(root, 'other');
     sh(`git clone -q ${origin} other`, root);
-    identity(other);
+    configRepo(other);
     write('g.txt', 'theirs\n', other);
     sh('git add g.txt && git commit -qm theirs && git push -q', other);
     write('h.txt', 'mine\n');
@@ -323,24 +327,31 @@ describe('filesWithConflictMarkers', () => {
 
 describe('what git says when an operation cannot start', () => {
   let saved: string | undefined;
+  let savedNoSystem: string | undefined;
   let other: string;
 
-  // A pull.rebase or pull.ff in the developer's own ~/.gitconfig would change what git prints.
+  // A pull.rebase or pull.ff in ~/.gitconfig, or in the system config Git for Windows writes,
+  // would change what git prints.
   beforeEach(() => {
     saved = process.env.GIT_CONFIG_GLOBAL;
+    savedNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
     process.env.GIT_CONFIG_GLOBAL = path.join(root, 'empty-gitconfig');
     fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
     const origin = path.join(root, 'origin.git');
     sh(`git init -q --bare -b main ${origin}`, root);
     sh(`git remote add origin ${origin} && git push -q -u origin main`);
+    sh('git remote set-head origin main');
     other = path.join(root, 'other');
     sh(`git clone -q ${origin} other`, root);
-    identity(other);
+    configRepo(other);
   });
 
   afterEach(() => {
     if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
     else process.env.GIT_CONFIG_GLOBAL = saved;
+    if (savedNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM;
+    else process.env.GIT_CONFIG_NOSYSTEM = savedNoSystem;
   });
 
   const theyPush = (file: string, content: string) => {
@@ -522,7 +533,8 @@ describe('git am that stops on a conflict', () => {
     write('f.txt', 'main\n');
     sh('git commit -qam mainchg');
     try {
-      sh(`git am -q -3 ${root}/patches/*.patch`);
+      const [patch] = fs.readdirSync(path.join(root, 'patches'));
+      sh(`git am -q -3 "${path.join(root, 'patches', patch)}"`);
     } catch {}
   };
 

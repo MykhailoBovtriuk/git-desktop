@@ -45,7 +45,15 @@ async function refName(ctx: GitContext, rev: string): Promise<string> {
     const name = (
       await ctx
         .ensureRepo()
-        .raw(['name-rev', '--name-only', '--no-undefined', '--exclude=refs/tags/*', rev])
+        // Newer git keeps origin/HEAD up to date on fetch; name-rev would pick it over origin/main.
+        .raw([
+          'name-rev',
+          '--name-only',
+          '--no-undefined',
+          '--exclude=refs/tags/*',
+          '--exclude=refs/remotes/*/HEAD',
+          rev,
+        ])
     ).trim();
     if (name) return name.replace(/^remotes\//, '');
   } catch {}
