@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { parseConflicts, rebuild, type Segment } from '../../src/lib/merge-conflicts';
+import {
+  blockResult,
+  parseConflicts,
+  rebuild,
+  dropSide,
+  toggleLine,
+  withCustomText,
+  type ConflictSegment,
+  type Segment,
+} from '../../src/lib/merge-conflicts';
 
 const conflictOf = (segs: Segment[]) => {
   const seg = segs.find(s => s.type === 'conflict');
@@ -95,5 +104,64 @@ describe('rebuild', () => {
   it('round-trips a file with a trailing newline', () => {
     const withTrailing = `${content}\n`;
     expect(rebuild(parseConflicts(withTrailing))).toBe(withTrailing);
+  });
+});
+
+describe('mixing a block', () => {
+  const block = (ours: string[], theirs: string[]) =>
+    parseConflicts(
+      ['<<<<<<< HEAD', ...ours, '=======', ...theirs, '>>>>>>> f'].join('\n'),
+    )[0] as ConflictSegment;
+
+  it('takes picked lines from both sides in the order they were clicked', () => {
+    let s = block(['a1', 'a2'], ['b1', 'b2']);
+    s = toggleLine(s, 'theirs', 0);
+    s = toggleLine(s, 'ours', 1);
+    s = toggleLine(s, 'theirs', 1);
+    expect(blockResult(s)).toEqual(['b1', 'a2', 'b2']);
+  });
+
+  it('a second click takes the line out again', () => {
+    let s = block(['a1'], ['b1']);
+    s = toggleLine(s, 'ours', 0);
+    s = toggleLine(s, 'theirs', 0);
+    s = toggleLine(s, 'ours', 0);
+    expect(blockResult(s)).toEqual(['b1']);
+  });
+
+  it('starts from the side already chosen when a line is clicked', () => {
+    const s = toggleLine({ ...block(['a1', 'a2'], ['b1']), choice: 'ours' }, 'ours', 0);
+    expect(blockResult(s)).toEqual(['a2']);
+  });
+
+  it('keeps both sides in either order', () => {
+    const s = block(['a'], ['b']);
+    expect(blockResult({ ...s, choice: 'both' })).toEqual(['a', 'b']);
+    expect(blockResult({ ...s, choice: 'bothTheirsFirst' })).toEqual(['b', 'a']);
+  });
+
+  it('uses typed text as the result, keeping CRLF endings', () => {
+    const s = withCustomText(block(['a\r'], ['b\r']), 'x\ny');
+    expect(blockResult(s)).toEqual(['x\r', 'y\r']);
+    expect(rebuild([{ type: 'common', lines: ['top\r'] }, s])).toBe('top\r\nx\r\ny\r');
+  });
+
+  it('dropping a side keeps the picked lines of the other side', () => {
+    let s = block(['a1', 'a2'], ['b1', 'b2']);
+    s = toggleLine(toggleLine(s, 'ours', 0), 'theirs', 1);
+    expect(blockResult(dropSide(s, 'ours'))).toEqual(['b2']);
+  });
+
+  it('dropping a side of an unresolved block leaves the other side', () => {
+    expect(blockResult(dropSide(block(['a'], ['b']), 'theirs'))).toEqual(['a']);
+  });
+
+  it('dropping both sides leaves the block empty', () => {
+    const s = dropSide(dropSide({ ...block(['a'], ['b']), choice: 'both' }, 'ours'), 'theirs');
+    expect(blockResult(s)).toEqual([]);
+  });
+
+  it('an emptied text removes the block entirely', () => {
+    expect(blockResult(withCustomText(block(['a'], ['b']), ''))).toEqual([]);
   });
 });

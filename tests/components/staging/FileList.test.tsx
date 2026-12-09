@@ -86,3 +86,22 @@ describe('FileList copy path', () => {
     expect(screen.queryByTitle('copyPath')).toBeNull();
   });
 });
+
+describe('FileList discard', () => {
+  it('offers no Discard for a conflicted file, which git cannot check out', () => {
+    render(
+      <FileList
+        files={[
+          { path: 'f.txt', status: 'U', staged: false },
+          { path: 'g.txt', status: 'M', staged: false },
+        ]}
+        staged={false}
+        onDiscard={vi.fn()}
+        onCopyPath={vi.fn()}
+        onSelect={vi.fn()}
+        selectedFile={null}
+      />,
+    );
+    expect(screen.getAllByTitle('discard')).toHaveLength(1);
+  });
+});

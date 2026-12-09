@@ -35,7 +35,13 @@ export interface AheadBehind {
 }
 
 /** What stopped on conflicts; `stash` covers any unmerged index with no operation in progress. */
-export type ConflictKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stash';
+export type ConflictKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'am' | 'stash';
+
+export interface ConcludeResult {
+  stashDropped: boolean;
+  /** The resolution matched HEAD, so git made no commit for this step. */
+  skipped: boolean;
+}
 
 export type ConflictSide = 'ours' | 'theirs';
 

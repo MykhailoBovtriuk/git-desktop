@@ -6,10 +6,21 @@ import { useUiStore } from '../../stores/ui-store';
 import { gitApi } from '../../api/git-api';
 import { useBusy } from '../../hooks/use-busy';
 import { useGitAction } from '../../hooks/use-git-action';
-import { parseConflicts, rebuild, type Choice, type Segment } from '../../lib/merge-conflicts';
+import {
+  dropSide as dropSegSide,
+  parseConflicts,
+  rebuild,
+  toggleLine as toggleSegLine,
+  withCustomText,
+  type Choice,
+  type ConflictSegment,
+  type Segment,
+  type Side,
+} from '../../lib/merge-conflicts';
 import { getLocalStorage } from '../../lib/storage';
 import { showErrorToast } from '../../stores/error-toast';
-import type { ConflictFile, ConflictSide } from '../../types';
+import type { ConcludeResult, ConflictFile, ConflictSide } from '../../types';
+import { concludedToast } from './useConflictActions';
 
 export type WholeFileReason =
   'binary' | 'deletedOurs' | 'deletedTheirs' | 'deletedBoth' | 'noMarkers';
@@ -79,22 +90,28 @@ export function useMergeEditor() {
   const kindKey = `kinds.${session?.kind ?? 'merge'}`;
   const names = { ours: session?.ours ?? '', theirs: session?.theirs ?? '' };
 
-  const setChoice = (idx: number, choice: Choice) => {
+  const updateBlock = (idx: number, fn: (s: ConflictSegment) => ConflictSegment) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
       [activeMergeFile]: m[activeMergeFile].map((s, i) =>
-        i === idx && s.type === 'conflict' ? { ...s, choice } : s,
+        i === idx && s.type === 'conflict' ? fn(s) : s,
       ),
     }));
   };
+  const setChoice = (idx: number, choice: Choice) =>
+    updateBlock(idx, s => ({ ...s, choice, picks: undefined, custom: undefined }));
+  const toggleLine = (idx: number, side: Side, line: number) =>
+    updateBlock(idx, s => toggleSegLine(s, side, line));
+  const dropSide = (idx: number, side: Side) => updateBlock(idx, s => dropSegSide(s, side));
+  const setCustom = (idx: number, text: string) => updateBlock(idx, s => withCustomText(s, text));
 
   const setAll = (choice: Choice) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
       [activeMergeFile]: m[activeMergeFile].map(s =>
-        s.type === 'conflict' ? { ...s, choice } : s,
+        s.type === 'conflict' ? { ...s, choice, picks: undefined, custom: undefined } : s,
       ),
     }));
   };
@@ -111,10 +128,10 @@ export function useMergeEditor() {
       });
       return;
     }
-    let stashDropped = false;
+    let result: ConcludeResult = { stashDropped: false, skipped: false };
     const concluded = await runAction(
       async () => {
-        stashDropped = await concludeConflict(session.kind, files);
+        result = await concludeConflict(session.kind, files);
       },
       { title: t('common:error') },
     );
@@ -124,11 +141,7 @@ export function useMergeEditor() {
       return;
     }
     setActiveView('changes');
-    addToast({
-      variant: 'success',
-      title: t(`${kindKey}.done`),
-      message: stashDropped ? t('stashDropped') : t(`${kindKey}.doneMessage`, names),
-    });
+    addToast(concludedToast(t, session, result));
   };
 
   const resolveFile = (file: string, apply: () => Promise<void>) =>
@@ -152,6 +165,14 @@ export function useMergeEditor() {
       return;
     }
     if (wholeFile) return;
+    const keptBoth = segs.filter(
+      s => s.type === 'conflict' && (s.choice === 'both' || s.choice === 'bothTheirsFirst'),
+    ).length;
+    const commitsNow = autoCommit && session.kind !== 'stash';
+    if (keptBoth && commitsNow) {
+      const ok = await confirmDanger(t('saveAnyway'), t('keptBoth', { count: keptBoth }));
+      if (!ok) return;
+    }
     const file = activeMergeFile;
     const content = rebuild(segs);
     await resolveFile(file, async () => {
@@ -202,6 +223,9 @@ export function useMergeEditor() {
     autoCommit,
     toggleAutoCommit,
     setChoice,
+    toggleLine,
+    dropSide,
+    setCustom,
     setAll,
     handleMarkResolved,
     handleKeep,

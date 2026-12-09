@@ -2,6 +2,7 @@ import type {
   AheadBehind,
   Commit,
   Branch,
+  ConcludeResult,
   ConflictKind,
   ConflictSide,
   ConflictState,
@@ -71,7 +72,7 @@ export const gitApi = {
   getConflictState: () => invoke<ConflictState | null>('git:get-conflict-state'),
   abortConflict: (kind: ConflictKind) => invoke<null>('git:abort-conflict', kind),
   concludeConflict: (kind: ConflictKind, files: string[], dropStash: string | null) =>
-    invoke<boolean>('git:conclude-conflict', kind, files, dropStash),
+    invoke<ConcludeResult>('git:conclude-conflict', kind, files, dropStash),
   filesWithConflictMarkers: (paths: string[]) =>
     invoke<string[]>('git:files-with-conflict-markers', paths),
   resolveWith: (filePath: string, side: ConflictSide) =>

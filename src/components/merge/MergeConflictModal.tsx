@@ -1,58 +1,52 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useRepoStore } from '../../stores/repo-store';
 import { useUiStore } from '../../stores/ui-store';
 import { Button, Modal } from '../../shared/ui';
-import { showErrorToast } from '../../stores/error-toast';
+import { conflictKey, useConflictActions } from './useConflictActions';
 
 export function MergeConflictModal() {
   const { t } = useTranslation('merge');
-  const { conflict, abortConflict } = useRepoStore(
-    useShallow(s => ({ conflict: s.conflict, abortConflict: s.abortConflict })),
-  );
-  const { activeView, setActiveView, setActiveMergeFile, addToast } = useUiStore(
+  const conflict = useRepoStore(s => s.conflict);
+  const { activeView, deferredConflict, deferConflict } = useUiStore(
     useShallow(s => ({
       activeView: s.activeView,
-      setActiveView: s.setActiveView,
-      setActiveMergeFile: s.setActiveMergeFile,
-      addToast: s.addToast,
+      deferredConflict: s.deferredConflict,
+      deferConflict: s.deferConflict,
     })),
   );
+  const { abort, resolve } = useConflictActions(conflict);
+  const key = conflict ? conflictKey(conflict) : null;
 
-  if (!conflict || activeView === 'merge-editor') return null;
+  useEffect(() => {
+    if (deferredConflict && deferredConflict !== key) deferConflict(null);
+  }, [key, deferredConflict, deferConflict]);
+
+  if (!conflict?.files.length || activeView === 'merge-editor' || deferredConflict === key) {
+    return null;
+  }
   const k = `kinds.${conflict.kind}`;
   const names = { ours: conflict.ours, theirs: conflict.theirs };
-
-  const handleAbort = async () => {
-    try {
-      await abortConflict(conflict.kind);
-      addToast({
-        variant: 'info',
-        title: t(`${k}.aborted`),
-        message: t(`${k}.abortedMessage`, names),
-      });
-    } catch (err: unknown) {
-      showErrorToast(t('abortFailed'), err);
-    }
-  };
-
-  const handleResolve = () => {
-    setActiveMergeFile(conflict.files[0].path);
-    setActiveView('merge-editor');
-  };
+  const later = () => deferConflict(key);
 
   return (
     <Modal
       title={t(`${k}.title`)}
       titleVariant="danger"
       level="low"
+      width="w-[75%] max-w-xl"
       subtitle={t(`${k}.subtitle`, names)}
+      onClose={later}
       footer={
         <>
-          <Button variant="secondary" onClick={handleAbort}>
+          <Button variant="secondary" onClick={abort}>
             {t(`${k}.abort`)}
           </Button>
-          <Button variant="primary" onClick={handleResolve}>
+          <Button variant="secondary" onClick={later}>
+            {t('resolveLater')}
+          </Button>
+          <Button variant="primary" onClick={resolve}>
             {t('resolveConflicts')}
           </Button>
         </>

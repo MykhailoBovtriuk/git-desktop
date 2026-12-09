@@ -18,7 +18,7 @@
   "createdLeft": "{{name}} aangemaakt, wijzigingen gestasht op {{branch}}",
   "checkout": "Uitchecken",
   "mergeIntoCurrent": "Samenvoegen in huidige",
-  "rebaseOntoCurrent": "Rebasen op huidige",
+  "rebaseCurrentOnto": "Huidige rebasen op deze",
   "deleteBranch": "Branch verwijderen",
   "deleteRemoteBranch": "Remote branch verwijderen",
   "moreActions": "Meer acties",

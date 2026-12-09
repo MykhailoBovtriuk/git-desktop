@@ -54,6 +54,22 @@ describe('classifyGitError', () => {
     ).not.toBe('conflict');
   });
 
+  it('tells untracked files in the way apart from uncommitted changes', () => {
+    expect(
+      classifyGitError(
+        'error: The following untracked working tree files would be overwritten by merge:\n\tu.txt',
+      ).kind,
+    ).toBe('untracked');
+  });
+
+  it('offers to resolve when a commit meets unmerged files', () => {
+    expect(
+      classifyGitError(
+        'error: Committing is not possible because you have unmerged files.\nfatal: Exiting because of an unresolved conflict.',
+      ),
+    ).toEqual({ kind: 'conflict', action: 'resolveConflicts' });
+  });
+
   it('classifies a pull on diverged branches as divergent', () => {
     expect(
       classifyGitError('fatal: Need to specify how to reconcile divergent branches.').kind,

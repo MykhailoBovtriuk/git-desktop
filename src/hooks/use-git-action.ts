@@ -35,6 +35,7 @@ export function useGitAction() {
   const currentBranch = useRepoStore(s => s.currentBranch);
   const publishBranch = useRepoStore(s => s.publishBranch);
   const pull = useRepoStore(s => s.pull);
+  const firstConflicted = useRepoStore(s => s.conflict?.files[0]?.path);
 
   function toastAction(action: GitErrorAction | undefined): Toast['action'] {
     if (action === 'publishBranch' && currentBranch) {
@@ -62,6 +63,15 @@ export function useGitAction() {
             successTitle: pullLabel,
             success: result => result,
           }),
+      };
+    }
+    if (action === 'resolveConflicts' && firstConflicted) {
+      return {
+        label: t('resolve'),
+        onClick: () => {
+          setActiveMergeFile(firstConflicted);
+          setActiveView('merge-editor');
+        },
       };
     }
     if (action === 'requestOrgAccess') {

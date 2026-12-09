@@ -4,6 +4,7 @@ import type {
   Branch,
   GitStatus,
   AheadBehind,
+  ConcludeResult,
   ConflictKind,
   ConflictState,
   PullMode,
@@ -93,7 +94,7 @@ export interface RepoState {
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   abortConflict: (kind: ConflictKind) => Promise<void>;
   /** Resolves to whether a popped stash was dropped. */
-  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<boolean>;
+  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<ConcludeResult>;
   abortRebase: () => Promise<void>;
   continueRebase: () => Promise<void>;
 }

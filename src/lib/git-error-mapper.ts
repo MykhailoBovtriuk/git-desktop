@@ -6,6 +6,7 @@ export type GitErrorKind =
   | 'sshKey'
   | 'noUpstream'
   | 'conflict'
+  | 'untracked'
   | 'uncommitted'
   | 'divergent'
   | 'pushRejected'
@@ -14,7 +15,8 @@ export type GitErrorKind =
   | 'hook'
   | 'unknown';
 
-export type GitErrorAction = 'publishBranch' | 'signIn' | 'requestOrgAccess' | 'pull';
+export type GitErrorAction =
+  'publishBranch' | 'signIn' | 'requestOrgAccess' | 'pull' | 'resolveConflicts';
 
 interface ClassifiedGitError {
   kind: GitErrorKind;
@@ -60,11 +62,17 @@ const RULES: Rule[] = [
     action: 'publishBranch',
     re: /no upstream branch|has no upstream|--set-upstream|no tracking information/i,
   },
+  // Before `uncommitted`: the incoming change creates these very paths, so
+  // stashing them and retrying could never put them back.
+  { kind: 'untracked', re: /untracked working tree files would be (overwritten|removed)/i },
   {
     kind: 'uncommitted',
     re: /would be overwritten by (checkout|merge|rebase)|commit your changes or stash|local changes to the following|cannot pull with rebase: you have unstaged changes/i,
   },
-  { kind: 'divergent', re: /divergent branches|need to specify how to reconcile/i },
+  {
+    kind: 'divergent',
+    re: /divergent branches|need to specify how to reconcile|not possible to fast-forward/i,
+  },
   {
     kind: 'pushRejected',
     action: 'pull',
@@ -73,7 +81,8 @@ const RULES: Rule[] = [
   // Not a bare "conflict": that also matches a path or branch named so.
   {
     kind: 'conflict',
-    re: /CONFLICT \(|merge conflict|automatic merge failed|needs merge|fix conflicts|resolve all conflicts/i,
+    action: 'resolveConflicts',
+    re: /CONFLICT \(|merge conflict|automatic merge failed|needs merge|fix conflicts|resolve all conflicts|unmerged files|unresolved conflict/i,
   },
   {
     kind: 'hook',

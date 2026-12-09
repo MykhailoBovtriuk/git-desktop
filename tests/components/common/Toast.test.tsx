@@ -5,6 +5,10 @@ import { Toast } from '../../../src/components/common/Toast';
 import { useUiStore } from '../../../src/stores/ui-store';
 
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
+vi.mock('../../../src/components/merge/useConflictActions', () => ({
+  useConflictBannerShown: vi.fn(() => false),
+}));
+const { useConflictBannerShown } = await import('../../../src/components/merge/useConflictActions');
 
 type MockState = {
   toasts: Array<{
@@ -123,5 +127,12 @@ describe('Toast', () => {
     expect(screen.getByText('Second')).toBeInTheDocument();
     expect(screen.getByText('Third')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '×' })).toHaveLength(3);
+  });
+
+  it('moves below the conflict banner so it does not cover its buttons', () => {
+    setupMocks({ toasts: [{ id: '1', variant: 'info', title: 'T', message: 'M' }] });
+    vi.mocked(useConflictBannerShown).mockReturnValueOnce(true);
+    const { container } = render(<Toast />);
+    expect(container.firstChild).toHaveClass('top-24');
   });
 });

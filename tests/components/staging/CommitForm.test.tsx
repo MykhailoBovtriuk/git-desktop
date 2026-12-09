@@ -18,6 +18,9 @@ vi.mock('../../../src/stores/repo-store', () => ({
   DivergentPullError: class DivergentPullError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
+vi.mock('../../../src/api/git-api', () => ({
+  gitApi: { getMergeMessage: vi.fn().mockResolvedValue("Merge branch 'feature' into dev") },
+}));
 
 function setupMocks({
   staged = ['file.ts'],
@@ -182,5 +185,40 @@ describe('CommitForm', () => {
       target: { value: 'my commit' },
     });
     expect(screen.getByRole('button', { name: 'commitButton' })).not.toBeDisabled();
+  });
+
+  describe('merge message', () => {
+    const renderMerging = (merging: boolean) => {
+      const repoState = {
+        commit: vi.fn(),
+        status: { staged: [], unstaged: [] },
+        merging,
+        remoteHost: null,
+        hasIdentity: true,
+      };
+      vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+      vi.mocked(useUiStore).mockImplementation(((sel: any) =>
+        sel({ addToast: vi.fn(), openSettings: vi.fn() })) as any);
+    };
+    const box = () => screen.getByPlaceholderText('commitMessage') as HTMLTextAreaElement;
+
+    it('is cleared when the merge ends without a commit', async () => {
+      renderMerging(true);
+      const { rerender } = render(<CommitForm />);
+      await waitFor(() => expect(box().value).toBe("Merge branch 'feature' into dev"));
+      renderMerging(false);
+      rerender(<CommitForm />);
+      expect(box().value).toBe('');
+    });
+
+    it('stays when the user has edited it', async () => {
+      renderMerging(true);
+      const { rerender } = render(<CommitForm />);
+      await waitFor(() => expect(box().value).not.toBe(''));
+      fireEvent.change(box(), { target: { value: 'my own words' } });
+      renderMerging(false);
+      rerender(<CommitForm />);
+      expect(box().value).toBe('my own words');
+    });
   });
 });

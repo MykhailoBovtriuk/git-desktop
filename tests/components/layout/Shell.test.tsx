@@ -14,7 +14,7 @@ vi.mock('../../../src/components/merge/MergeEditor', () => ({ MergeEditor: () =>
 vi.mock('../../../src/components/merge/MergeConflictModal', () => ({
   MergeConflictModal: () => null,
 }));
-vi.mock('../../../src/components/rebase/RebaseBanner', () => ({ RebaseBanner: () => null }));
+vi.mock('../../../src/components/merge/ConflictBanner', () => ({ ConflictBanner: () => null }));
 vi.mock('../../../src/components/checkout/CheckoutConflictModal', () => ({
   CheckoutConflictModal: () => null,
 }));

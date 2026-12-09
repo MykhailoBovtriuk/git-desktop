@@ -1,7 +1,13 @@
 import fs from 'fs/promises';
-import type { ConflictFile, ConflictKind, ConflictSide, ConflictState } from '../../src/types';
+import type {
+  ConcludeResult,
+  ConflictFile,
+  ConflictKind,
+  ConflictSide,
+  ConflictState,
+} from '../../src/types';
 import { GitContext } from './context';
-import { continueRebase } from './rebase';
+import { continueRebase, isApplyingMailbox, isRebasing } from './rebase';
 import { stashDropByHash } from './stash';
 
 // Past this size a file is offered as a whole-file choice, not loaded into the editor.
@@ -12,6 +18,7 @@ export const CONFLICT_KINDS: readonly ConflictKind[] = [
   'rebase',
   'cherry-pick',
   'revert',
+  'am',
   'stash',
 ];
 
@@ -54,13 +61,18 @@ async function currentName(ctx: GitContext): Promise<string> {
 }
 
 // Rebase is checked first: a rebase that replays a merge also leaves MERGE_HEAD.
-async function detectKind(ctx: GitContext): Promise<ConflictKind> {
-  if (await rebaseDir(ctx)) return 'rebase';
+async function detectKind(ctx: GitContext): Promise<ConflictKind | null> {
+  if (await isApplyingMailbox(ctx)) return 'am';
+  if (await isRebasing(ctx)) return 'rebase';
   if (await ctx.resolveRef('MERGE_HEAD')) return 'merge';
   if (await ctx.resolveRef('CHERRY_PICK_HEAD')) return 'cherry-pick';
   if (await ctx.resolveRef('REVERT_HEAD')) return 'revert';
-  return 'stash';
+  return null;
 }
+
+// Merge finishes from the commit form and rebase from its banner; these have
+// no other way back once their last conflicted file is resolved.
+const PENDING_WITHOUT_FILES: readonly ConflictKind[] = ['cherry-pick', 'revert', 'am'];
 
 async function sides(
   ctx: GitContext,
@@ -82,6 +94,8 @@ async function sides(
       return { ours: await currentName(ctx), theirs: await refName(ctx, 'CHERRY_PICK_HEAD') };
     case 'revert':
       return { ours: await currentName(ctx), theirs: await refName(ctx, 'REVERT_HEAD') };
+    case 'am':
+      return { ours: await currentName(ctx), theirs: 'patch' };
     case 'stash':
       return { ours: await currentName(ctx), theirs: 'stash' };
   }
@@ -118,7 +132,11 @@ async function isEditableText(ctx: GitContext, file: string): Promise<boolean> {
 
 export async function getConflictState(ctx: GitContext): Promise<ConflictState | null> {
   const stages = await unmergedStages(ctx);
-  if (!stages.size) return null;
+  if (!stages.size) {
+    const pending = await detectKind(ctx);
+    if (!pending || !PENDING_WITHOUT_FILES.includes(pending)) return null;
+    return { kind: pending, files: [], ...(await sides(ctx, pending)) };
+  }
   const files: ConflictFile[] = await Promise.all(
     [...stages].map(async ([file, has]) => ({
       path: file,
@@ -127,7 +145,7 @@ export async function getConflictState(ctx: GitContext): Promise<ConflictState |
       binary: !(await isEditableText(ctx, file)),
     })),
   );
-  const kind = await detectKind(ctx);
+  const kind = (await detectKind(ctx)) ?? 'stash';
   return { kind, files, ...(await sides(ctx, kind)) };
 }
 
@@ -176,24 +194,35 @@ export async function abortConflict(ctx: GitContext, kind: ConflictKind): Promis
   await git.raw([kind, '--abort']);
 }
 
-/** Whether `dropStash` was dropped: only a stash conclude drops one. */
+async function indexMatchesHead(ctx: GitContext): Promise<boolean> {
+  return !(await ctx.ensureRepo().raw(['diff', '--cached', '--name-only', 'HEAD'])).trim();
+}
+
 export async function concludeConflict(
   ctx: GitContext,
   kind: ConflictKind,
   files: string[],
   dropStash: string | null = null,
-): Promise<boolean> {
+): Promise<ConcludeResult> {
   const git = ctx.ensureRepo();
-  if (kind === 'rebase') {
-    await continueRebase(ctx);
-  } else if (kind === 'merge') {
-    await git.raw(['commit', '--no-edit']);
-  } else if (kind === 'stash') {
+  if (kind === 'stash') {
     // A clean apply leaves changes unstaged; resolving must not stage them either.
     if (files.length) await git.raw(['reset', '-q', '--', ...files]);
-    return dropStash ? stashDropByHash(ctx, dropStash) : false;
-  } else {
-    await git.raw(['-c', 'core.editor=true', kind, '--continue']);
+    const stashDropped = dropStash ? await stashDropByHash(ctx, dropStash) : false;
+    return { stashDropped, skipped: false };
   }
-  return false;
+  if (kind === 'merge') {
+    await git.raw(['commit', '--no-edit']);
+    return { stashDropped: false, skipped: false };
+  }
+  const skipped = await indexMatchesHead(ctx);
+  if (kind === 'rebase') {
+    // git drops a step that became empty on its own.
+    await continueRebase(ctx);
+  } else {
+    // --continue refuses an empty cherry-pick and an empty revert leaves
+    // REVERT_HEAD behind; --skip ends both cleanly.
+    await git.raw(['-c', 'core.editor=true', kind, skipped ? '--skip' : '--continue']);
+  }
+  return { stashDropped: false, skipped };
 }

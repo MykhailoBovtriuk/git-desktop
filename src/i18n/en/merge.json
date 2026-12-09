@@ -1,6 +1,7 @@
 {
   "abortConfirm": "Abort? The conflicts you have resolved so far will be discarded.",
   "resolveConflicts": "Resolve Conflicts",
+  "resolveLater": "Resolve Later",
   "resolved": "{{resolved}} / {{total}} resolved",
   "conflictingFilesCount_one": "{{count}} conflicting file:",
   "conflictingFilesCount_other": "{{count}} conflicting files:",
@@ -13,6 +14,17 @@
   "unresolvedHint": "‹ unresolved — pick a side (» / «) ›",
   "useCurrentBlock": "Use current for this block",
   "useIncomingBlock": "Use incoming for this block",
+  "dropCurrentBlock": "Take nothing from the current side in this block",
+  "dropIncomingBlock": "Take nothing from the incoming side in this block",
+  "blockBoth": "both",
+  "blockBothHint": "Keep both sides in this block",
+  "blockSwap": "Swap the order of the two sides",
+  "blockEdit": "Edit the result of this block",
+  "addLine": "Add this line to the end of the result",
+  "removeLine": "Remove this line from the result",
+  "keptBoth_one": "One block keeps both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace. Check the result before it is committed.",
+  "keptBoth_other": "{{count}} blocks keep both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace. Check the result before it is committed.",
+  "saveAnyway": "Save anyway",
   "remainingConflicts_one": "· {{count}} conflict remaining",
   "remainingConflicts_other": "· {{count}} conflicts remaining",
   "loadFailed": "Load failed",
@@ -84,6 +96,20 @@
       "autoConclude": "Auto-commit",
       "autoConcludeHint": "When all conflicts are resolved, create the commit automatically"
     },
+    "am": {
+      "title": "Patch Conflict",
+      "subtitle": "Applying a patch to {{ours}}",
+      "abort": "Abort Patch",
+      "aborted": "Patch aborted",
+      "abortedMessage": "The branch is back to where it was before git am",
+      "done": "Patch applied",
+      "doneMessage": "Applied the patch to {{ours}}",
+      "finishHint": "Continue to finish applying the patch",
+      "ours": "CURRENT ({{name}})",
+      "theirs": "PATCH",
+      "autoConclude": "Auto-continue",
+      "autoConcludeHint": "When all conflicts are resolved, continue git am automatically"
+    },
     "stash": {
       "title": "Stash Conflict",
       "subtitle": "Applying stashed changes to {{ours}}",
@@ -95,5 +121,9 @@
       "ours": "CURRENT ({{name}})",
       "theirs": "STASHED CHANGES"
     }
-  }
+  },
+  "allResolved": "All conflicts are resolved. Continue to finish.",
+  "continue": "Continue",
+  "skipped": "Nothing to commit",
+  "skippedMessage": "The result is the same as {{ours}}, so this step made no commit and was skipped."
 }

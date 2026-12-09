@@ -20,7 +20,9 @@ export async function settleConflicts<T>(get: () => RepoState, fn: () => Promise
     result = await fn();
   } catch (err) {
     await get().refresh();
-    if (get().conflict) throw new ConflictError();
+    // Only files to resolve explain the failure; an operation merely waiting
+    // to continue would otherwise hide git's own error.
+    if (get().conflict?.files.length) throw new ConflictError();
     throw err;
   }
   await get().refresh();
@@ -80,12 +82,12 @@ export const createConflictSlice: RepoSlice<ConflictSlice> = (set, get) => ({
     get().runOperation(() =>
       settleConflicts(get, async () => {
         const drop = kind === 'stash' ? get().poppedStash : null;
-        const dropped = await gitApi.concludeConflict(kind, files, drop);
+        const result = await gitApi.concludeConflict(kind, files, drop);
         if (kind === 'stash') set({ poppedStash: null });
-        return dropped;
-      }).then(async dropped => {
+        return result;
+      }).then(async result => {
         await restoreParked(get, set);
-        return dropped;
+        return result;
       }),
     ),
 

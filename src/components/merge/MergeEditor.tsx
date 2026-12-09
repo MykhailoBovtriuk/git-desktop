@@ -38,7 +38,13 @@ export function MergeEditor() {
             theirsLabel={t(`${k}.theirs`, { name: theirs })}
             onAll={m.setAll}
           />
-          <MergeBody segs={m.segs} setChoice={m.setChoice} />
+          <MergeBody
+            segs={m.segs}
+            setChoice={m.setChoice}
+            toggleLine={m.toggleLine}
+            dropSide={m.dropSide}
+            setCustom={m.setCustom}
+          />
         </>
       )}
       <MergeFooter

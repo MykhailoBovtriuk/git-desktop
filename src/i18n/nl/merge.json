@@ -1,6 +1,7 @@
 {
   "abortConfirm": "Afbreken? De conflicten die je al hebt opgelost gaan verloren.",
   "resolveConflicts": "Conflicten oplossen",
+  "resolveLater": "Later oplossen",
   "resolved": "{{resolved}} / {{total}} opgelost",
   "conflictingFilesCount_one": "{{count}} conflicterend bestand:",
   "conflictingFilesCount_other": "{{count}} conflicterende bestanden:",
@@ -13,6 +14,17 @@
   "unresolvedHint": "‹ niet opgelost — kies een kant (» / «) ›",
   "useCurrentBlock": "Huidige gebruiken voor dit blok",
   "useIncomingBlock": "Inkomende gebruiken voor dit blok",
+  "dropCurrentBlock": "Niets van de huidige kant in dit blok nemen",
+  "dropIncomingBlock": "Niets van de inkomende kant in dit blok nemen",
+  "blockBoth": "beide",
+  "blockBothHint": "Beide kanten in dit blok houden",
+  "blockSwap": "Volgorde van de twee kanten omdraaien",
+  "blockEdit": "Het resultaat van dit blok bewerken",
+  "addLine": "Deze regel achteraan het resultaat toevoegen",
+  "removeLine": "Deze regel uit het resultaat halen",
+  "keptBoth_one": "Eén blok houdt beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade. Controleer het resultaat voordat het wordt gecommit.",
+  "keptBoth_other": "{{count}} blokken houden beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade. Controleer het resultaat voordat het wordt gecommit.",
+  "saveAnyway": "Toch opslaan",
   "remainingConflicts_one": "· nog {{count}} conflict",
   "remainingConflicts_other": "· nog {{count}} conflicten",
   "loadFailed": "Laden mislukt",
@@ -84,6 +96,20 @@
       "autoConclude": "Automatisch committen",
       "autoConcludeHint": "Maak de commit automatisch zodra alle conflicten zijn opgelost"
     },
+    "am": {
+      "title": "Patchconflict",
+      "subtitle": "Patch toepassen op {{ours}}",
+      "abort": "Patch afbreken",
+      "aborted": "Patch afgebroken",
+      "abortedMessage": "De branch is terug zoals vóór git am",
+      "done": "Patch toegepast",
+      "doneMessage": "Patch toegepast op {{ours}}",
+      "finishHint": "Ga verder om het toepassen van de patch af te ronden",
+      "ours": "HUIDIGE ({{name}})",
+      "theirs": "PATCH",
+      "autoConclude": "Automatisch doorgaan",
+      "autoConcludeHint": "Ga automatisch verder met git am als alle conflicten zijn opgelost"
+    },
     "stash": {
       "title": "Stashconflict",
       "subtitle": "Gestashte wijzigingen worden toegepast op {{ours}}",
@@ -95,5 +121,9 @@
       "ours": "HUIDIG ({{name}})",
       "theirs": "GESTASHTE WIJZIGINGEN"
     }
-  }
+  },
+  "allResolved": "Alle conflicten zijn opgelost. Ga verder om af te ronden.",
+  "continue": "Doorgaan",
+  "skipped": "Niets om te committen",
+  "skippedMessage": "Het resultaat is gelijk aan {{ours}}, dus deze stap maakte geen commit en is overgeslagen."
 }

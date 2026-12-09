@@ -34,7 +34,7 @@ const repoState = {
   } as any,
   abortConflict: vi.fn(),
   refresh: vi.fn(),
-  concludeConflict: vi.fn(),
+  concludeConflict: vi.fn().mockResolvedValue({ stashDropped: false, skipped: false }),
 };
 
 const uiState = {
@@ -42,6 +42,7 @@ const uiState = {
   setActiveMergeFile: vi.fn(),
   setActiveView: vi.fn(),
   addToast: vi.fn(),
+  confirmDanger: vi.fn().mockResolvedValue(true),
 };
 
 beforeEach(() => {
@@ -148,5 +149,85 @@ describe('MergeEditor whole-file conflicts', () => {
 
     expect(screen.queryByText('kinds.stash.autoConclude')).not.toBeInTheDocument();
     repoState.conflict = { ...repoState.conflict, kind: 'merge' };
+  });
+});
+
+describe('MergeEditor mixing lines', () => {
+  const TWO = '<<<<<<< HEAD\nm1\nm2\n=======\nf1\nf2\n>>>>>>> feature';
+  const save = async () => {
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(gitApi.writeFile).toHaveBeenCalled());
+    return vi.mocked(gitApi.writeFile).mock.calls[0][1];
+  };
+
+  it('saves one line from each side when they are clicked', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    const add = screen.getAllByTitle('addLine');
+    fireEvent.click(add[1]);
+    fireEvent.click(add[2]);
+    expect(await save()).toBe('m2\nf1');
+  });
+
+  it('saves text typed into the result', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByTitle('blockEdit'));
+    fireEvent.change(screen.getByLabelText('blockEdit'), { target: { value: 'm1 and f1' } });
+    expect(await save()).toBe('m1 and f1');
+    expect(uiState.confirmDanger).not.toHaveBeenCalled();
+  });
+
+  it('asks before auto-committing a block that keeps both sides as they are', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    uiState.confirmDanger.mockResolvedValueOnce(false);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(uiState.confirmDanger).toHaveBeenCalled());
+    expect(gitApi.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps both sides but drops a line removed from the result', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    const remove = screen.getAllByTitle('removeLine');
+    expect(remove).toHaveLength(8);
+    fireEvent.click(remove[6]);
+    expect(await save()).toBe('m1\nm2\nf2');
+    expect(uiState.confirmDanger).not.toHaveBeenCalled();
+  });
+
+  it('a removed line can be taken out from the result column too', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(screen.getAllByTitle('removeLine')[2]);
+    expect(await save()).toBe('m2\nf1\nf2');
+  });
+
+  it('takes nothing from one side of a block', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(screen.getByTitle('dropCurrentBlock'));
+    expect(await save()).toBe('f1\nf2');
+    expect(uiState.confirmDanger).not.toHaveBeenCalled();
+  });
+
+  it('swaps the order of both sides', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(screen.getByTitle('blockSwap'));
+    expect(await save()).toBe('f1\nf2\nm1\nm2');
   });
 });

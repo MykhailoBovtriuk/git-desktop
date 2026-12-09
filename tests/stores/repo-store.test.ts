@@ -172,6 +172,19 @@ describe('repo-store', () => {
     await expect(useRepoStore.getState().pull()).rejects.toThrow('Could not resolve host');
   });
 
+  it('an operation only waiting to continue does not hide the error', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    vi.mocked(gitApi.concludeConflict).mockRejectedValueOnce(new Error('git refused'));
+    vi.mocked(gitApi.getConflictState).mockResolvedValueOnce({
+      ...CONFLICT,
+      kind: 'cherry-pick',
+      files: [],
+    } as any);
+    await expect(useRepoStore.getState().concludeConflict('cherry-pick', [])).rejects.toThrow(
+      'git refused',
+    );
+  });
+
   it('a pull on diverged branches asks how to combine them instead of failing', async () => {
     const { gitApi } = await import('../../src/api/git-api');
     const { DivergentPullError } = await import('../../src/stores/repo-store');
@@ -244,9 +257,10 @@ describe('repo-store', () => {
       .getState()
       .stashPop(0)
       .catch(() => {});
-    vi.mocked(gitApi.concludeConflict).mockResolvedValueOnce(true);
+    const result = { stashDropped: true, skipped: false };
+    vi.mocked(gitApi.concludeConflict).mockResolvedValueOnce(result);
 
-    expect(await useRepoStore.getState().concludeConflict('stash', ['src/foo.ts'])).toBe(true);
+    expect(await useRepoStore.getState().concludeConflict('stash', ['src/foo.ts'])).toEqual(result);
     expect(gitApi.concludeConflict).toHaveBeenCalledWith('stash', ['src/foo.ts'], 'abc1234');
     expect(useRepoStore.getState().poppedStash).toBeNull();
   });

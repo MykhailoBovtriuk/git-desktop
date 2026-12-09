@@ -9,6 +9,7 @@
     "sshKey": "The remote refused your SSH key. Check that the key is loaded (ssh-add -l) and added to your account.",
     "noUpstream": "This branch has no upstream yet. Publish it to push.",
     "conflict": "There are conflicts to resolve first.",
+    "untracked": "Untracked files would be overwritten by the incoming changes. Move, rename or delete them, then try again.",
     "uncommitted": "You have uncommitted changes that would be overwritten. Commit or stash them first.",
     "notRepo": "This folder is not a Git repository.",
     "network": "Could not reach the remote. Check your network connection.",

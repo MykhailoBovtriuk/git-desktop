@@ -85,7 +85,7 @@ export function BranchItem({
         )}
         {onPublish && <MenuItem onClick={onPublish}>{t('sync:publishBranch')}</MenuItem>}
         <MenuItem onClick={onMerge}>{t('mergeIntoCurrent')}</MenuItem>
-        <MenuItem onClick={onRebase}>{t('rebaseOntoCurrent')}</MenuItem>
+        <MenuItem onClick={onRebase}>{t('rebaseCurrentOnto')}</MenuItem>
         {!current && (
           <>
             <div className="border-t border-surface2 my-1" />

@@ -24,6 +24,7 @@ interface UiState {
   selectedFile: string | null;
   selectedFileArea: SelectedFileArea | null;
   activeMergeFile: string | null;
+  deferredConflict: string | null;
   toasts: Toast[];
   selectedStash: number | null;
   /**
@@ -56,6 +57,7 @@ interface UiState {
   setSelectedCommit: (hash: string | null) => void;
   setSelectedFile: (path: string | null, area?: SelectedFileArea) => void;
   setActiveMergeFile: (path: string | null) => void;
+  deferConflict: (key: string | null) => void;
   addToast: (toast: {
     variant: ToastVariant;
     title: string;
@@ -78,6 +80,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   selectedFile: null,
   selectedFileArea: null,
   activeMergeFile: null,
+  deferredConflict: null,
   toasts: [],
   selectedStash: null,
   newBranchOpen: false,
@@ -123,6 +126,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setSelectedFile: (path, area) =>
     set({ selectedFile: path, selectedFileArea: path ? (area ?? null) : null }),
   setActiveMergeFile: path => set({ activeMergeFile: path }),
+  deferConflict: key => set({ deferredConflict: key }),
   addToast: toast =>
     set(s => ({
       toasts: [...s.toasts, { ...toast, id: crypto.randomUUID() }],

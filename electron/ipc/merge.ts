@@ -56,7 +56,9 @@ export function registerMergeHandlers(ctx: GitContext) {
     (_e, kind: ConflictKind, files: string[], dropStash: string | null) =>
       wrapLogged('merge-conclude', ctx, kind, () => {
         assertConflictKind(kind);
-        assertStringArray(files, 'files');
+        // Empty when the banner finishes an operation whose files were all resolved.
+        if (!Array.isArray(files)) throw new Error('Invalid argument: files must be an array');
+        if (files.length) assertStringArray(files, 'files');
         if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
         return conflicts.concludeConflict(ctx, kind, files, dropStash);
       }),

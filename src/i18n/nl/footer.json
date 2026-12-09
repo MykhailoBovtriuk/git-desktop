@@ -9,6 +9,7 @@
     "sshKey": "De remote heeft je SSH-sleutel geweigerd. Controleer of de sleutel geladen is (ssh-add -l) en aan je account is toegevoegd.",
     "noUpstream": "Deze branch heeft nog geen upstream. Publiceer hem om te pushen.",
     "conflict": "Er zijn eerst conflicten op te lossen.",
+    "untracked": "Niet-gevolgde bestanden zouden worden overschreven door de inkomende wijzigingen. Verplaats, hernoem of verwijder ze en probeer het opnieuw.",
     "uncommitted": "Je hebt niet-gecommitte wijzigingen die zouden worden overschreven. Commit of stash ze eerst.",
     "notRepo": "Deze map is geen Git-repository.",
     "network": "Kon de remote niet bereiken. Controleer je netwerkverbinding.",

@@ -8,6 +8,9 @@ import * as conflictsGit from '../electron/git/conflicts';
 import * as mergeGit from '../electron/git/merge';
 import * as stashGit from '../electron/git/stash';
 import * as remoteGit from '../electron/git/remote';
+import * as rebaseGit from '../electron/git/rebase';
+import * as statusGit from '../electron/git/status';
+import { classifyGitError } from '../src/lib/git-error-mapper';
 
 let root: string;
 let repo: string;
@@ -257,9 +260,9 @@ describe('stash pop that stops on conflicts', () => {
     write('f.txt', 'resolved\n');
     await mergeGit.markResolved(git, 'f.txt');
 
-    const dropped = await conflictsGit.concludeConflict(git, 'stash', ['f.txt'], kept);
+    const { stashDropped } = await conflictsGit.concludeConflict(git, 'stash', ['f.txt'], kept);
 
-    expect(dropped).toBe(true);
+    expect(stashDropped).toBe(true);
     expect(sh('git stash list --format=%H').split('\n')).toEqual([sh('git rev-parse stash@{0}')]);
     expect(sh('git stash list --format=%H')).not.toContain(kept);
   });
@@ -315,5 +318,253 @@ describe('filesWithConflictMarkers', () => {
 
     write('f.txt', 'resolved\n');
     expect(await conflictsGit.filesWithConflictMarkers(git, ['f.txt'])).toEqual([]);
+  });
+});
+
+describe('what git says when an operation cannot start', () => {
+  let saved: string | undefined;
+  let other: string;
+
+  // A pull.rebase or pull.ff in the developer's own ~/.gitconfig would change what git prints.
+  beforeEach(() => {
+    saved = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = path.join(root, 'empty-gitconfig');
+    fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
+    const origin = path.join(root, 'origin.git');
+    sh(`git init -q --bare -b main ${origin}`, root);
+    sh(`git remote add origin ${origin} && git push -q -u origin main`);
+    other = path.join(root, 'other');
+    sh(`git clone -q ${origin} other`, root);
+    identity(other);
+  });
+
+  afterEach(() => {
+    if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = saved;
+  });
+
+  const theyPush = (file: string, content: string) => {
+    write(file, content, other);
+    sh(`git add ${file} && git commit -qm theirs && git push -q`, other);
+  };
+  const iCommit = (file: string, content: string) => {
+    write(file, content);
+    sh(`git add ${file} && git commit -qm mine`);
+  };
+  const kindOf = async (op: () => Promise<unknown>) => {
+    const err = await op().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeNull();
+    return classifyGitError(err).kind;
+  };
+
+  it('a pull on diverged branches with no pull.rebase is divergent', async () => {
+    theyPush('g.txt', 'theirs\n');
+    iCommit('h.txt', 'mine\n');
+    expect(await kindOf(() => remoteGit.pull(git))).toBe('divergent');
+    expect(sh('git log -1 --format=%s')).toBe('mine');
+  });
+
+  it('a pull on diverged branches with pull.ff=only is divergent', async () => {
+    sh('git config pull.ff only');
+    theyPush('g.txt', 'theirs\n');
+    iCommit('h.txt', 'mine\n');
+    expect(await kindOf(() => remoteGit.pull(git))).toBe('divergent');
+  });
+
+  it('a push behind the remote is rejected with a Pull action, not a conflict', async () => {
+    theyPush('g.txt', 'theirs\n');
+    iCommit('h.txt', 'mine\n');
+    const err = await remoteGit.push(git).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(classifyGitError(err)).toEqual({ kind: 'pushRejected', action: 'pull' });
+  });
+
+  it('a pull that would overwrite a local edit is blocked by uncommitted changes', async () => {
+    theyPush('f.txt', 'theirs\n');
+    write('f.txt', 'dirty\n');
+    expect(await kindOf(() => remoteGit.pull(git, 'merge'))).toBe('uncommitted');
+    expect(read('f.txt')).toBe('dirty\n');
+  });
+
+  it('a rebasing pull with any unstaged edit is blocked by uncommitted changes', async () => {
+    theyPush('g.txt', 'theirs\n');
+    write('f.txt', 'dirty\n');
+    expect(await kindOf(() => remoteGit.pull(git, 'rebase'))).toBe('uncommitted');
+  });
+
+  it('a merge that would overwrite a local edit is blocked by uncommitted changes', async () => {
+    sh('git checkout -qb feature');
+    iCommit('f.txt', 'feature\n');
+    sh('git checkout -q main');
+    write('f.txt', 'dirty\n');
+    expect(await kindOf(() => mergeGit.merge(git, 'feature'))).toBe('uncommitted');
+  });
+
+  it('a stash pop over a local edit of the same file is blocked by uncommitted changes', async () => {
+    write('f.txt', 'stashed\n');
+    sh('git stash -q');
+    write('f.txt', 'dirty\n');
+    expect(await kindOf(() => stashGit.stashPop(git, 0))).toBe('uncommitted');
+    expect(sh('git stash list')).not.toBe('');
+  });
+
+  it('a rebasing pull that stops on a conflict leaves a rebase to resolve', async () => {
+    theyPush('f.txt', 'theirs\n');
+    iCommit('f.txt', 'mine\n');
+    await remoteGit.pull(git, 'rebase').catch(() => {});
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'rebase',
+      files: [textFile('f.txt')],
+      ours: 'origin/main',
+      theirs: 'main',
+    });
+  });
+});
+
+describe('stash apply that stops on conflicts', () => {
+  it('reports the conflict and keeps the stash', async () => {
+    write('f.txt', 'stashed\n');
+    sh('git stash -q');
+    write('f.txt', 'committed\n');
+    sh('git commit -qam head');
+
+    await stashGit.stashApply(git, 0).catch(() => {});
+
+    expect(await conflictsGit.getConflictState(git)).toMatchObject({
+      kind: 'stash',
+      files: [textFile('f.txt')],
+    });
+    expect(sh('git stash list')).not.toBe('');
+  });
+});
+
+describe('an operation still waiting once every file is resolved', () => {
+  const pickIntoConflict = () => {
+    divergeOnFeature();
+    try {
+      sh('git cherry-pick feature');
+    } catch {}
+  };
+
+  it('stays visible for a cherry-pick, with no files left', async () => {
+    pickIntoConflict();
+    write('f.txt', 'resolved\n');
+    sh('git add f.txt');
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'cherry-pick',
+      files: [],
+      ours: 'main',
+      theirs: 'feature',
+    });
+  });
+
+  it('is left to the commit form for a merge', async () => {
+    divergeOnFeature();
+    await mergeGit.merge(git, 'feature');
+    write('f.txt', 'resolved\n');
+    sh('git add f.txt');
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+  });
+
+  it('skips a cherry-pick whose resolution matches HEAD instead of getting stuck', async () => {
+    pickIntoConflict();
+    sh('git checkout --ours f.txt && git add f.txt');
+    const head = sh('git rev-parse HEAD');
+
+    expect(await conflictsGit.concludeConflict(git, 'cherry-pick', ['f.txt'])).toEqual({
+      stashDropped: false,
+      skipped: true,
+    });
+    expect(sh('git rev-parse HEAD')).toBe(head);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+  });
+
+  it('skips a revert whose resolution matches HEAD and leaves no REVERT_HEAD', async () => {
+    write('f.txt', 'one\n');
+    sh('git commit -qam one');
+    write('f.txt', 'two\n');
+    sh('git commit -qam two');
+    try {
+      sh('git revert --no-edit HEAD~1');
+    } catch {}
+    sh('git checkout --ours f.txt && git add f.txt');
+
+    const result = await conflictsGit.concludeConflict(git, 'revert', ['f.txt']);
+
+    expect(result.skipped).toBe(true);
+    expect(sh('git log -1 --format=%s')).toBe('two');
+    expect(fs.existsSync(path.join(repo, '.git', 'REVERT_HEAD'))).toBe(false);
+  });
+
+  it('continues a cherry-pick with a real change and reports no skip', async () => {
+    pickIntoConflict();
+    write('f.txt', 'both\n');
+    sh('git add f.txt');
+    expect((await conflictsGit.concludeConflict(git, 'cherry-pick', ['f.txt'])).skipped).toBe(
+      false,
+    );
+    expect(sh('git log -1 --format=%s')).toBe('feat');
+  });
+});
+
+describe('git am that stops on a conflict', () => {
+  const amIntoConflict = () => {
+    sh('git checkout -qb feature');
+    write('f.txt', 'feature\n');
+    sh('git commit -qam feat');
+    sh(`git format-patch -q -1 -o ${root}/patches`);
+    sh('git checkout -q main');
+    write('f.txt', 'main\n');
+    sh('git commit -qam mainchg');
+    try {
+      sh(`git am -q -3 ${root}/patches/*.patch`);
+    } catch {}
+  };
+
+  it('is told apart from a rebase', async () => {
+    amIntoConflict();
+    expect(await rebaseGit.isRebasing(git)).toBe(false);
+    expect(await conflictsGit.getConflictState(git)).toMatchObject({
+      kind: 'am',
+      ours: 'main',
+      theirs: 'patch',
+    });
+  });
+
+  it('aborts through git am', async () => {
+    amIntoConflict();
+    await conflictsGit.abortConflict(git, 'am');
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(read('f.txt')).toBe('main\n');
+  });
+});
+
+describe('errors that name the conflict or the files in the way', () => {
+  it('a merge blocked by an untracked file is untracked, not uncommitted', async () => {
+    sh('git checkout -qb feature');
+    write('u.txt', 'feature\n');
+    sh('git add u.txt && git commit -qm addu');
+    sh('git checkout -q main');
+    write('u.txt', 'local\n');
+    const err = await mergeGit.merge(git, 'feature').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(classifyGitError(err).kind).toBe('untracked');
+  });
+
+  it('a commit with unmerged files is a conflict with a Resolve action', async () => {
+    divergeOnFeature();
+    await mergeGit.merge(git, 'feature');
+    const err = await statusGit.commit(git, 'x').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(classifyGitError(err)).toEqual({ kind: 'conflict', action: 'resolveConflicts' });
   });
 });
