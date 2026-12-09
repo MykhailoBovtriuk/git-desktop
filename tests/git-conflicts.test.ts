@@ -326,18 +326,30 @@ describe('filesWithConflictMarkers', () => {
 });
 
 describe('what git says when an operation cannot start', () => {
-  let saved: string | undefined;
-  let savedNoSystem: string | undefined;
+  const ENV = [
+    'HOME',
+    'USERPROFILE',
+    'XDG_CONFIG_HOME',
+    'GIT_CONFIG_GLOBAL',
+    'GIT_CONFIG_NOSYSTEM',
+  ];
+  let saved: Record<string, string | undefined>;
   let other: string;
 
   // A pull.rebase or pull.ff in ~/.gitconfig, or in the system config Git for Windows writes,
-  // would change what git prints.
-  beforeEach(() => {
-    saved = process.env.GIT_CONFIG_GLOBAL;
-    savedNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
+  // would change what git prints. simple-git refuses GIT_CONFIG_GLOBAL, so an empty home stands
+  // in for it, and the repository is opened again because GitContext copies the environment.
+  beforeEach(async () => {
+    saved = Object.fromEntries(ENV.map(k => [k, process.env[k]]));
+    const home = path.join(root, 'home');
+    fs.mkdirSync(home);
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    process.env.XDG_CONFIG_HOME = path.join(home, '.config');
     process.env.GIT_CONFIG_NOSYSTEM = '1';
-    process.env.GIT_CONFIG_GLOBAL = path.join(root, 'empty-gitconfig');
-    fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
+    delete process.env.GIT_CONFIG_GLOBAL;
+    git = new GitContext();
+    await git.openRepo(repo);
     const origin = path.join(root, 'origin.git');
     sh(`git init -q --bare -b main ${origin}`, root);
     sh(`git remote add origin ${origin} && git push -q -u origin main`);
@@ -348,10 +360,10 @@ describe('what git says when an operation cannot start', () => {
   });
 
   afterEach(() => {
-    if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
-    else process.env.GIT_CONFIG_GLOBAL = saved;
-    if (savedNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM;
-    else process.env.GIT_CONFIG_NOSYSTEM = savedNoSystem;
+    for (const k of ENV) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
   });
 
   const theyPush = (file: string, content: string) => {

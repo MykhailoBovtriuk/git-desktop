@@ -8,6 +8,7 @@
     "build": "node scripts/clean-dist.mjs && node scripts/gen-oauth-config.mjs && tsc && vite build && tsc -p tsconfig.node.json",
     "build:electron": "npm run build && electron-builder",
     "test": "vitest run",
+    "test:clean": "node scripts/test-clean.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
