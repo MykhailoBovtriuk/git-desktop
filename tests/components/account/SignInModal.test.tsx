@@ -6,6 +6,7 @@ import { useAccountStore } from '../../../src/stores/account-store';
 import { accountApi } from '../../../src/api/account-api';
 import { showErrorToast } from '../../../src/stores/error-toast';
 import type { ProviderOption, SignInPhase } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -86,7 +87,7 @@ function setup({
     busy: false,
     ...actions,
   };
-  vi.mocked(useAccountStore).mockImplementation(((sel: any) => sel(state)) as any);
+  serveState(useAccountStore, state);
   return actions;
 }
 

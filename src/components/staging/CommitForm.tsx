@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useRepoStore } from '../../stores/repo-store';
@@ -11,6 +11,7 @@ import { Button, Textarea } from '../../shared/ui';
 export function CommitForm() {
   const { t } = useTranslation('staging');
   const [message, setMessage] = useState('');
+  const filledMergeMessage = useRef<string | null>(null);
   const [loading, track] = useBusy();
   const {
     commit,
@@ -21,7 +22,7 @@ export function CommitForm() {
     useShallow(s => ({
       commit: s.commit,
       status: s.status,
-      merging: s.merging,
+      merging: s.conflict?.kind === 'merge',
       hasIdentity: s.hasIdentity,
     })),
   );
@@ -29,11 +30,21 @@ export function CommitForm() {
   const runAction = useGitAction();
 
   useEffect(() => {
-    if (merging && !message) {
+    if (!merging) {
+      // An aborted merge must not leave its message behind; one the user edited stays.
+      if (filledMergeMessage.current !== null && message === filledMergeMessage.current) {
+        setMessage('');
+      }
+      filledMergeMessage.current = null;
+      return;
+    }
+    if (!message) {
       gitApi
         .getMergeMessage()
         .then(m => {
-          if (m) setMessage(m);
+          if (!m) return;
+          filledMergeMessage.current = m;
+          setMessage(m);
         })
         .catch(() => {});
     }

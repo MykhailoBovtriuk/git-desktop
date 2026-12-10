@@ -1,13 +1,8 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
 import { classifyGitError } from '../../lib/git-error-mapper';
-
-export class CheckoutConflictError extends Error {
-  constructor() {
-    super('checkout blocked: local changes would be overwritten');
-    this.name = 'CheckoutConflictError';
-  }
-}
+import { settleConflicts } from './conflict.slice';
+import { CheckoutConflictError } from '../../lib/repo-errors';
 
 type CheckoutSlice = Pick<
   RepoState,
@@ -61,7 +56,7 @@ export const createCheckoutSlice: RepoSlice<CheckoutSlice> = (set, get) => {
       get().runOperation(async () => {
         const branch = takeConflict();
         if (!branch) return;
-        try {
+        await settleConflicts(get, async () => {
           const before = await gitApi.getStashTop();
           await gitApi.stashSave(`Migrating changes to ${branch}`);
           const after = await gitApi.getStashTop();
@@ -69,10 +64,8 @@ export const createCheckoutSlice: RepoSlice<CheckoutSlice> = (set, get) => {
             throw new Error('No changes to migrate');
           }
           await gitApi.checkout(branch);
-          await gitApi.stashPop(0);
-        } finally {
-          await get().refresh();
-        }
+          set({ poppedStash: await gitApi.stashPop(0) });
+        });
       }),
 
     forceCheckout: async () =>

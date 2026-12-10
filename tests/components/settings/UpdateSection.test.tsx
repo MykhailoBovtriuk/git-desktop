@@ -5,6 +5,7 @@ import { UpdateSection } from '../../../src/components/settings/UpdateSection';
 import { useUpdateStore } from '../../../src/stores/update-store';
 import { useSettingsStore } from '../../../src/stores/settings-store';
 import type { UpdateCheckResult, UpdateInfo, UpdatePhase } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -56,8 +57,8 @@ function setup({
     ...update,
   };
   const settingsState = { autoCheckUpdates, includePrereleases, ...settings };
-  vi.mocked(useUpdateStore).mockImplementation(((sel: any) => sel(updateState)) as any);
-  vi.mocked(useSettingsStore).mockImplementation(((sel: any) => sel(settingsState)) as any);
+  serveState(useUpdateStore, updateState);
+  serveState(useSettingsStore, settingsState);
   return { ...update, ...settings };
 }
 

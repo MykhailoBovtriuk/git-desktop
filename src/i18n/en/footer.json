@@ -9,10 +9,13 @@
     "sshKey": "The remote refused your SSH key. Check that the key is loaded (ssh-add -l) and added to your account.",
     "noUpstream": "This branch has no upstream yet. Publish it to push.",
     "conflict": "There are conflicts to resolve first.",
+    "untracked": "Untracked files would be overwritten by the incoming changes. Move, rename or delete them, then try again.",
     "uncommitted": "You have uncommitted changes that would be overwritten. Commit or stash them first.",
     "notRepo": "This folder is not a Git repository.",
     "network": "Could not reach the remote. Check your network connection.",
     "hook": "A Git hook blocked the operation. See the hook output for details.",
+    "divergent": "Your branch and the remote both have new commits.",
+    "pushRejected": "The remote has commits you do not have yet. Pull them, then push.",
     "unknown": ""
   },
   "signIn": "Sign in",
@@ -24,5 +27,9 @@
     "viaSsh": "ssh key",
     "viaSystemHint": "Git authenticates to this server with a credential already in your system credential store. This app did not create it.",
     "viaSshHint": "This remote uses SSH, so git authenticates with your key. Signing in would change nothing."
-  }
+  },
+  "markersLeft_one": "{{file}} still has conflict markers, so it was not staged.",
+  "markersLeft_other": "{{count}} files still have conflict markers, so they were not staged.",
+  "resolve": "Resolve",
+  "stashAndRetry": "Stash & retry"
 }

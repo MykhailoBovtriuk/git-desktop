@@ -2,7 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../stores/ui-store';
 import { useAccountStore } from '../stores/account-store';
 import { requestOrgAccess, showInLogs } from '../stores/error-toast';
-import { CheckoutConflictError, MergeConflictError, useRepoStore } from '../stores/repo-store';
+import { useRepoStore } from '../stores/repo-store';
+import {
+  CheckoutConflictError,
+  ConflictError,
+  ConflictMarkersError,
+  DivergentPullError,
+} from '../lib/repo-errors';
 import { selectSignInHost } from '../stores/repo/selectors';
 import { classifyGitError, type GitErrorAction } from '../lib/git-error-mapper';
 import { errorLogId, errorMessage } from '../lib/error-message';
@@ -13,17 +19,22 @@ interface GitActionOptions<T> {
   title: string;
   successTitle?: string;
   success?: string | ((result: T) => string);
+  /** Offered when local changes block the operation: the same operation with them stashed. */
+  retryWithStash?: () => Promise<T>;
 }
 
 export function useGitAction() {
   const { t } = useTranslation('footer');
   const addToast = useUiStore(s => s.addToast);
+  const openMergeEditor = useUiStore(s => s.openMergeEditor);
   const openSignIn = useAccountStore(s => s.openSignIn);
   const authSource = useAccountStore(s => s.authSource);
   const signInHost = useRepoStore(selectSignInHost);
   const repoPath = useRepoStore(s => s.repoPath);
   const currentBranch = useRepoStore(s => s.currentBranch);
   const publishBranch = useRepoStore(s => s.publishBranch);
+  const pull = useRepoStore(s => s.pull);
+  const firstConflicted = useRepoStore(s => s.conflict?.files[0]?.path);
 
   function toastAction(action: GitErrorAction | undefined): Toast['action'] {
     if (action === 'publishBranch' && currentBranch) {
@@ -40,6 +51,24 @@ export function useGitAction() {
     }
     if (action === 'signIn' && signInHost && repoPath) {
       return { label: t('signIn'), onClick: () => void openSignIn(signInHost, repoPath) };
+    }
+    if (action === 'pull') {
+      const pullLabel = t('sync:pull');
+      return {
+        label: pullLabel,
+        onClick: () =>
+          void run(pull, {
+            title: t('sync:failed', { op: pullLabel }),
+            successTitle: pullLabel,
+            success: result => result,
+          }),
+      };
+    }
+    if (action === 'resolveConflicts' && firstConflicted) {
+      return {
+        label: t('resolve'),
+        onClick: () => openMergeEditor(firstConflicted),
+      };
     }
     if (action === 'requestOrgAccess') {
       return {
@@ -59,9 +88,27 @@ export function useGitAction() {
       }
       return true;
     } catch (err: unknown) {
-      // Both conflict errors mean a dedicated modal is already on screen:
-      // neither a success nor an error toast belongs next to it.
-      if (err instanceof CheckoutConflictError || err instanceof MergeConflictError) return false;
+      // A dedicated modal is already on screen for these: neither a success
+      // nor an error toast belongs next to it.
+      if (
+        err instanceof CheckoutConflictError ||
+        err instanceof ConflictError ||
+        err instanceof DivergentPullError
+      ) {
+        return false;
+      }
+      if (err instanceof ConflictMarkersError) {
+        addToast({
+          variant: 'error',
+          title: opts.title,
+          message: t('markersLeft', { count: err.files.length, file: err.files[0] }),
+          action: {
+            label: t('resolve'),
+            onClick: () => openMergeEditor(err.files[0]),
+          },
+        });
+        return false;
+      }
       const raw = errorMessage(err);
       const { kind, action } = classifyGitError(err, { host: signInHost, authSource });
       const logId = errorLogId(err);
@@ -72,7 +119,14 @@ export function useGitAction() {
         title: opts.title,
         message: friendly || raw,
         details: showInLogs(err),
-        action: toastAction(action),
+        action:
+          kind === 'uncommitted' && opts.retryWithStash
+            ? {
+                label: t('stashAndRetry'),
+                onClick: () =>
+                  void run(opts.retryWithStash!, { ...opts, retryWithStash: undefined }),
+              }
+            : toastAction(action),
       });
       return false;
     }

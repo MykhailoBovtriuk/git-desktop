@@ -1,14 +1,32 @@
-import type { BrowserWindow } from 'electron';
+import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { IpcResult, LogOp } from '../../src/types';
+import type { IpcChannel, IpcContract } from '../../src/ipc-contract';
 import { logged, logIdOf, type LoggedOptions } from '../log/git-logger';
 import { isRepoPath } from '../ipc-validators';
 
 export const QUIET: LoggedOptions = { quiet: true };
 
-export function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<T | null>> {
+/** What reaches the renderer: a handler that returns nothing answers null. */
+export type Settled<T> = [T] extends [void] ? null : T;
+
+/**
+ * Arguments come from the renderer, so they are unknown until a validator says otherwise;
+ * the result must be what the contract promises the renderer.
+ */
+export function handle<C extends IpcChannel>(
+  channel: C,
+  listener: (
+    event: IpcMainInvokeEvent,
+    ...args: unknown[]
+  ) => IpcResult<IpcContract[C]> | Promise<IpcResult<IpcContract[C]>>,
+): void {
+  ipcMain.handle(channel, listener);
+}
+
+export function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<Settled<T>>> {
   return Promise.resolve()
     .then(fn)
-    .then(data => ({ data: data ?? null }))
+    .then(data => ({ data: (data ?? null) as Settled<T> }))
     .catch((err: unknown) => {
       const logId = logIdOf(err);
       return {
@@ -30,7 +48,7 @@ export function wrapLogged<T>(
   detail: unknown,
   fn: () => Promise<T>,
   options?: LoggedOptions,
-): Promise<IpcResult<T | null>> {
+): Promise<IpcResult<Settled<T>>> {
   return wrap(() => logged(op, repo.getRepoPath(), detailOf(detail), fn, options));
 }
 
@@ -38,7 +56,7 @@ export function wrapRead<T>(
   repo: { getRepoPath(): string | null },
   detail: unknown,
   fn: () => Promise<T>,
-): Promise<IpcResult<T | null>> {
+): Promise<IpcResult<Settled<T>>> {
   return wrapLogged('refresh', repo, detail, fn, QUIET);
 }
 
@@ -48,7 +66,7 @@ export function wrapLoggedFor<T>(
   detail: unknown,
   fn: () => Promise<T>,
   options?: LoggedOptions,
-): Promise<IpcResult<T | null>> {
+): Promise<IpcResult<Settled<T>>> {
   // Not yet validated here: anything but a plain absolute path goes to the app log.
   const owner = isRepoPath(repoPath) ? repoPath : null;
   return wrap(() => logged(op, owner, detailOf(detail), fn, options));

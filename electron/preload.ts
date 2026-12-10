@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { ElectronAPI, LogEntry, UpdateProgress } from '../src/types';
+import type { IpcChannel } from '../src/ipc-contract';
 
-const ALLOWED_CHANNELS = new Set<string>([
+const ALLOWED_CHANNELS: ReadonlySet<string> = new Set<IpcChannel>([
   'git:open-repo',
   'git:open-dialog',
   'git:get-log',
@@ -14,6 +15,7 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:commit',
   'git:fetch',
   'git:pull',
+  'git:set-pull-rebase',
   'git:push',
   'git:push-set-upstream',
   'git:switch-remote-protocol',
@@ -22,9 +24,6 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:checkout-force',
   'git:merge',
   'git:rebase',
-  'git:is-rebasing',
-  'git:abort-rebase',
-  'git:continue-rebase',
   'git:apply-patch',
   'git:delete-branch',
   'git:delete-remote-branch',
@@ -32,16 +31,18 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:get-file-diff',
   'git:get-working-diff',
   'git:get-staged-diff',
-  'git:get-merge-conflicts',
-  'git:abort-merge',
-  'git:is-merging',
-  'git:conclude-merge',
+  'git:get-conflict-state',
+  'git:abort-conflict',
+  'git:conclude-conflict',
   'git:get-merge-message',
   'git:mark-resolved',
+  'git:resolve-with',
+  'git:files-with-conflict-markers',
   'git:get-stash-list',
   'git:stash-save',
   'git:stash-apply',
   'git:stash-pop',
+  'git:stash-pop-hash',
   'git:stash-drop',
   'git:get-stash-diff',
   'git:get-stash-top',

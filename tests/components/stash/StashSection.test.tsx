@@ -9,8 +9,6 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  MergeConflictError: class MergeConflictError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({
   useUiStore: vi.fn(),
@@ -39,9 +37,7 @@ vi.mock('../../../src/components/stash/StashForm', () => ({
 import { StashSection } from '../../../src/components/stash/StashSection';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
-
-const mockState = (store: unknown) => (state: unknown) =>
-  vi.mocked(store as any).mockImplementation(((sel: any) => sel(state)) as any);
+import { serveState } from '../../helpers/store';
 
 const baseRepo = {
   status: { staged: [], unstaged: [] },
@@ -61,42 +57,42 @@ const baseUi = {
 
 describe('StashSection', () => {
   it('shows unstaged and staged file lists in create mode', () => {
-    mockState(useRepoStore)({
+    serveState(useRepoStore, {
       ...baseRepo,
       status: {
         unstaged: [{ path: 'a.ts', status: 'M', staged: false }],
         staged: [{ path: 'b.ts', status: 'A', staged: true }],
       },
     } as any);
-    mockState(useUiStore)(baseUi as any);
+    serveState(useUiStore, baseUi as any);
     render(<StashSection />);
     expect(screen.getByTestId('unstaged-list')).toBeInTheDocument();
     expect(screen.getByTestId('staged-list')).toBeInTheDocument();
   });
 
   it('hides file lists in list mode', () => {
-    mockState(useRepoStore)({
+    serveState(useRepoStore, {
       ...baseRepo,
       status: {
         unstaged: [{ path: 'a.ts', status: 'M', staged: false }],
         staged: [],
       },
     } as any);
-    mockState(useUiStore)({ ...baseUi, activeView: 'stash' } as any);
+    serveState(useUiStore, { ...baseUi, activeView: 'stash' } as any);
     render(<StashSection />);
     expect(screen.queryByTestId('unstaged-list')).not.toBeInTheDocument();
   });
 
   it('passes listMode=false to StashForm when activeView=stash-create', () => {
-    mockState(useRepoStore)(baseRepo as any);
-    mockState(useUiStore)(baseUi as any);
+    serveState(useRepoStore, baseRepo as any);
+    serveState(useUiStore, baseUi as any);
     render(<StashSection />);
     expect(screen.getByTestId('list-mode').textContent).toBe('false');
   });
 
   it('passes listMode=true to StashForm when activeView=stash', () => {
-    mockState(useRepoStore)(baseRepo as any);
-    mockState(useUiStore)({ ...baseUi, activeView: 'stash' } as any);
+    serveState(useRepoStore, baseRepo as any);
+    serveState(useUiStore, { ...baseUi, activeView: 'stash' } as any);
     render(<StashSection />);
     expect(screen.getByTestId('list-mode').textContent).toBe('true');
   });
@@ -104,8 +100,8 @@ describe('StashSection', () => {
   it('toggle from create mode calls setActiveView(stash) and setSelectedStash(null)', () => {
     const setActiveView = vi.fn();
     const setSelectedStash = vi.fn();
-    mockState(useRepoStore)(baseRepo as any);
-    mockState(useUiStore)({
+    serveState(useRepoStore, baseRepo as any);
+    serveState(useUiStore, {
       ...baseUi,
       activeView: 'stash-create',
       setActiveView,
@@ -119,11 +115,11 @@ describe('StashSection', () => {
 
   it('calls stashSave and addToast on successful stash', async () => {
     const addToast = vi.fn();
-    mockState(useRepoStore)({
+    serveState(useRepoStore, {
       ...baseRepo,
       status: { staged: [{ path: 'a.ts', status: 'A', staged: true }], unstaged: [] },
     } as any);
-    mockState(useUiStore)({ ...baseUi, addToast } as any);
+    serveState(useUiStore, { ...baseUi, addToast } as any);
     render(<StashSection />);
     fireEvent.click(screen.getByRole('button', { name: 'stash' }));
     await waitFor(() =>
@@ -132,14 +128,14 @@ describe('StashSection', () => {
   });
 
   it('uses translated labels for section headers and bulk actions', () => {
-    mockState(useRepoStore)({
+    serveState(useRepoStore, {
       ...baseRepo,
       status: {
         unstaged: [{ path: 'a.ts', status: 'M', staged: false }],
         staged: [{ path: 'b.ts', status: 'A', staged: true }],
       },
     });
-    mockState(useUiStore)(baseUi);
+    serveState(useUiStore, baseUi);
     render(<StashSection />);
     expect(screen.getByText('unstaged')).toBeInTheDocument();
     expect(screen.getByText('stageAll')).toBeInTheDocument();
@@ -148,20 +144,20 @@ describe('StashSection', () => {
   });
 
   it('uses a translated empty-state message', () => {
-    mockState(useRepoStore)(baseRepo);
-    mockState(useUiStore)(baseUi);
+    serveState(useRepoStore, baseRepo);
+    serveState(useUiStore, baseUi);
     render(<StashSection />);
     expect(screen.getByText('noChanges')).toBeInTheDocument();
   });
 
   it('calls addToast with error on stashSave failure', async () => {
     const addToast = vi.fn();
-    mockState(useRepoStore)({
+    serveState(useRepoStore, {
       ...baseRepo,
       stashSave: vi.fn().mockRejectedValue(new Error('git error')),
       status: { staged: [{ path: 'a.ts', status: 'A', staged: true }], unstaged: [] },
     } as any);
-    mockState(useUiStore)({ ...baseUi, addToast } as any);
+    serveState(useUiStore, { ...baseUi, addToast } as any);
     render(<StashSection />);
     fireEvent.click(screen.getByRole('button', { name: 'stash' }));
     await waitFor(() =>

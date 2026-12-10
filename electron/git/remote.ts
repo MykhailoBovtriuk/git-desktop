@@ -8,7 +8,7 @@ import {
   resolveRemoteHost,
   type ResolvedRemote,
 } from '../auth/remote-host';
-import type { SwitchableProtocol } from '../../src/types';
+import type { PullMode, SwitchableProtocol } from '../../src/types';
 import { logEvent } from '../log/git-logger';
 
 async function originRemote(ctx: GitContext) {
@@ -96,9 +96,11 @@ export async function fetch(ctx: GitContext): Promise<void> {
   await ctx.ensureRepo().fetch();
 }
 
-export async function pull(ctx: GitContext): Promise<string> {
+/** `mode` overrides pull.rebase for this pull; null leaves it to git's config. */
+export async function pull(ctx: GitContext, mode: PullMode | null = null): Promise<string> {
   await refreshCredentialIfNeeded(ctx);
-  const result = await ctx.ensureRepo().pull();
+  const args = mode === 'rebase' ? ['--rebase'] : mode === 'merge' ? ['--no-rebase'] : [];
+  const result = await ctx.ensureRepo().pull(undefined, undefined, args);
   const s = result.summary ?? { changes: 0, insertions: 0, deletions: 0 };
   const ch = s.changes ?? 0,
     ins = s.insertions ?? 0,
@@ -119,4 +121,8 @@ export async function pushSetUpstream(
 ): Promise<void> {
   await refreshCredentialIfNeeded(ctx);
   await ctx.ensureRepo().push(['-u', remote, branch]);
+}
+
+export async function setPullRebase(ctx: GitContext, rebase: boolean): Promise<void> {
+  await ctx.ensureRepo().addConfig('pull.rebase', String(rebase));
 }

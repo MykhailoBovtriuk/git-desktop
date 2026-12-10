@@ -6,21 +6,50 @@ import { useUiStore } from '../../stores/ui-store';
 import { gitApi } from '../../api/git-api';
 import { useBusy } from '../../hooks/use-busy';
 import { useGitAction } from '../../hooks/use-git-action';
-import { parseConflicts, rebuild, type Choice, type Segment } from '../../lib/merge-conflicts';
+import {
+  dropSide as dropSegSide,
+  isResolved,
+  keepsBothUntouched,
+  parseConflicts,
+  rebuild,
+  toggleLine as toggleSegLine,
+  withCustomText,
+  withPreset,
+  type ConflictSegment,
+  type Preset,
+  type Segment,
+  type Side,
+} from '../../lib/merge-conflicts';
 import { getLocalStorage } from '../../lib/storage';
 import { showErrorToast } from '../../stores/error-toast';
+import type { ConcludeResult, ConflictFile, ConflictSide } from '../../types';
+import { concludedToast } from './useConflictActions';
+
+export type WholeFileReason =
+  'binary' | 'deletedOurs' | 'deletedTheirs' | 'deletedBoth' | 'noMarkers';
+
+function wholeFileReason(file: ConflictFile, segs: Segment[] | undefined): WholeFileReason | null {
+  if (!file.hasOurs && !file.hasTheirs) return 'deletedBoth';
+  if (!file.hasOurs) return 'deletedOurs';
+  if (!file.hasTheirs) return 'deletedTheirs';
+  if (file.binary) return 'binary';
+  if (segs && !segs.some(s => s.type === 'conflict')) return 'noMarkers';
+  return null;
+}
 
 export function useMergeEditor() {
   const { t } = useTranslation('merge');
-  const { mergeState, abortMerge, refresh, clearMergeState, concludeMerge } = useRepoStore(
+  const { conflict, abortConflict, refresh, concludeConflict } = useRepoStore(
     useShallow(s => ({
-      mergeState: s.mergeState,
-      abortMerge: s.abortMerge,
+      conflict: s.conflict,
+      abortConflict: s.abortConflict,
       refresh: s.refresh,
-      clearMergeState: s.clearMergeState,
-      concludeMerge: s.concludeMerge,
+      concludeConflict: s.concludeConflict,
     })),
   );
+  // The live state empties as files get marked resolved; the editor works
+  // through the files it was opened with.
+  const [session] = useState(conflict);
   const { activeMergeFile, setActiveMergeFile, setActiveView, addToast, confirmDanger } =
     useUiStore(
       useShallow(s => ({
@@ -45,52 +74,82 @@ export function useMergeEditor() {
     getLocalStorage().setItem('merge-auto-commit', String(next));
   };
 
+  const files = session?.files.map(f => f.path) ?? [];
+  const activeFile = session?.files.find(f => f.path === activeMergeFile) ?? null;
+  const textual = !!activeFile && activeFile.hasOurs && activeFile.hasTheirs && !activeFile.binary;
+
   useEffect(() => {
-    if (!activeMergeFile || segsByFile[activeMergeFile]) return;
+    if (!activeMergeFile || !textual || segsByFile[activeMergeFile]) return;
     gitApi
       .readFile(activeMergeFile)
       .then(content => setSegsByFile(m => ({ ...m, [activeMergeFile]: parseConflicts(content) })))
       .catch(err => showErrorToast(t('loadFailed'), err));
-  }, [activeMergeFile, segsByFile, addToast, t]);
+  }, [activeMergeFile, textual, segsByFile, t]);
 
-  const files = mergeState?.conflictingFiles ?? [];
   const loadedSegs = activeMergeFile ? segsByFile[activeMergeFile] : undefined;
   const segs = loadedSegs ?? [];
-  const remaining = segs.filter(s => s.type === 'conflict' && s.choice === null).length;
+  const remaining = segs.filter(s => s.type === 'conflict' && !isResolved(s)).length;
+  const wholeFile = activeFile ? wholeFileReason(activeFile, loadedSegs) : null;
+  const kindKey = `kinds.${session?.kind ?? 'merge'}`;
+  const names = { ours: session?.ours ?? '', theirs: session?.theirs ?? '' };
 
-  const setChoice = (idx: number, choice: Choice) => {
+  const updateBlock = (idx: number, fn: (s: ConflictSegment) => ConflictSegment) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
       [activeMergeFile]: m[activeMergeFile].map((s, i) =>
-        i === idx && s.type === 'conflict' ? { ...s, choice } : s,
+        i === idx && s.type === 'conflict' ? fn(s) : s,
       ),
     }));
   };
+  const setPreset = (idx: number, preset: Preset | null) =>
+    updateBlock(idx, s => withPreset(s, preset));
+  const toggleLine = (idx: number, side: Side, line: number) =>
+    updateBlock(idx, s => toggleSegLine(s, side, line));
+  const dropSide = (idx: number, side: Side) => updateBlock(idx, s => dropSegSide(s, side));
+  const setCustom = (idx: number, text: string) => updateBlock(idx, s => withCustomText(s, text));
 
-  const setAll = (choice: Choice) => {
+  const setAll = (preset: Preset | null) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
       [activeMergeFile]: m[activeMergeFile].map(s =>
-        s.type === 'conflict' ? { ...s, choice } : s,
+        s.type === 'conflict' ? withPreset(s, preset) : s,
       ),
     }));
   };
 
-  const handleMarkResolved = async () => {
-    if (!mergeState || !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving) {
+  const conclude = async () => {
+    if (!session) return;
+    if (session.kind !== 'stash' && !autoCommit) {
+      await refresh();
+      setActiveView('changes');
+      addToast({
+        variant: 'info',
+        title: t('conflictsResolved'),
+        message: t(`${kindKey}.finishHint`, names),
+      });
       return;
     }
-    const file = activeMergeFile;
-    await track(async () => {
-      const ok = await runAction(
-        async () => {
-          await gitApi.writeFile(file, rebuild(segs));
-          await gitApi.markResolved(file);
-        },
-        { title: t('common:error') },
-      );
+    let result: ConcludeResult = { stashDropped: false, skipped: false };
+    const concluded = await runAction(
+      async () => {
+        result = await concludeConflict(session.kind, files);
+      },
+      { title: t('common:error') },
+    );
+    if (!concluded) {
+      // A rebase can stop again on its next commit: show the new conflicts.
+      if (useRepoStore.getState().conflict) setActiveView('changes');
+      return;
+    }
+    setActiveView('changes');
+    addToast(concludedToast(t, session, result));
+  };
+
+  const resolveFile = (file: string, apply: () => Promise<void>) =>
+    track(async () => {
+      const ok = await runAction(apply, { title: t('common:error') });
       if (!ok) return;
       const next = new Set(resolved);
       next.add(file);
@@ -101,65 +160,80 @@ export function useMergeEditor() {
         return;
       }
       setActiveMergeFile(null);
-      if (autoCommit) {
-        const concluded = await runAction(() => concludeMerge(), { title: t('common:error') });
-        if (!concluded) return;
-        setActiveView('changes');
-        addToast({
-          variant: 'success',
-          title: t('mergeComplete'),
-          message: t('mergedMessage', {
-            source: mergeState.sourceBranch,
-            target: mergeState.targetBranch,
-          }),
-        });
-      } else {
-        clearMergeState();
-        await refresh();
-        setActiveView('changes');
-        addToast({
-          variant: 'info',
-          title: t('conflictsResolved'),
-          message: t('commitToFinish', {
-            source: mergeState.sourceBranch,
-            target: mergeState.targetBranch,
-          }),
-        });
-      }
+      await conclude();
     });
+
+  const handleMarkResolved = async () => {
+    if (!session || !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving) {
+      return;
+    }
+    if (wholeFile) return;
+    const keptBoth = segs.filter(s => s.type === 'conflict' && keepsBothUntouched(s)).length;
+    const commitsNow = autoCommit && session.kind !== 'stash';
+    if (keptBoth && commitsNow) {
+      const ok = await confirmDanger(
+        t('saveAnyway'),
+        t('keptBoth', { count: keptBoth }),
+        t('keptBothTitle'),
+      );
+      if (!ok) return;
+    }
+    const file = activeMergeFile;
+    const content = rebuild(segs);
+    await resolveFile(file, async () => {
+      await gitApi.writeFile(file, content);
+      await gitApi.markResolved(file);
+    });
+  };
+
+  const handleKeep = async (side: ConflictSide) => {
+    if (!activeFile || saving) return;
+    const file = activeFile.path;
+    await resolveFile(file, () => gitApi.resolveWith(file, side).then(() => {}));
   };
 
   const handleAbort = async () => {
-    if (saving) return;
+    if (saving || !session) return;
     if (resolved.size > 0) {
-      const ok = await confirmDanger(t('abortMerge'), t('abortConfirm'));
+      const ok = await confirmDanger(t(`${kindKey}.abort`), t('abortConfirm'));
       if (!ok) return;
     }
     await track(async () => {
-      const ok = await runAction(() => abortMerge(), { title: t('abortFailed') });
+      const ok = await runAction(() => abortConflict(session.kind), { title: t('abortFailed') });
       if (!ok) return;
       setActiveView('changes');
-      addToast({ variant: 'info', title: t('mergeAborted'), message: t('mergeAbortedMessage') });
+      addToast({
+        variant: 'info',
+        title: t(`${kindKey}.aborted`),
+        message: t(`${kindKey}.abortedMessage`, names),
+      });
     });
   };
 
-  const saveDisabled = !activeMergeFile || loadedSegs === undefined || remaining > 0 || saving;
+  const saveDisabled =
+    !activeMergeFile || !!wholeFile || loadedSegs === undefined || remaining > 0 || saving;
 
   return {
-    mergeState,
+    session,
     files,
+    activeFile,
     activeMergeFile,
     setActiveMergeFile,
     resolved,
     segs,
     remaining,
+    wholeFile,
     saving,
     saveDisabled,
     autoCommit,
     toggleAutoCommit,
-    setChoice,
+    setPreset,
+    toggleLine,
+    dropSide,
+    setCustom,
     setAll,
     handleMarkResolved,
+    handleKeep,
     handleAbort,
   };
 }

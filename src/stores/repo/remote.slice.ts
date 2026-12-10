@@ -1,9 +1,17 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
+import { settleConflicts } from './conflict.slice';
+import { classifyGitError } from '../../lib/git-error-mapper';
+import { DivergentPullError } from '../../lib/repo-errors';
 
-type RemoteSlice = Pick<RepoState, 'fetch' | 'pull' | 'push' | 'publishBranch'>;
+type RemoteSlice = Pick<
+  RepoState,
+  'divergentPull' | 'fetch' | 'pull' | 'pullWith' | 'cancelDivergentPull' | 'push' | 'publishBranch'
+>;
 
-export const createRemoteSlice: RepoSlice<RemoteSlice> = (_set, get) => ({
+export const createRemoteSlice: RepoSlice<RemoteSlice> = (set, get) => ({
+  divergentPull: false,
+
   fetch: async () =>
     get().runOperation(async () => {
       await gitApi.fetch();
@@ -12,10 +20,23 @@ export const createRemoteSlice: RepoSlice<RemoteSlice> = (_set, get) => ({
 
   pull: async () =>
     get().runOperation(async () => {
-      const result = await gitApi.pull();
-      await get().refresh();
-      return result;
+      try {
+        return await settleConflicts(get, () => gitApi.pull());
+      } catch (err) {
+        if (classifyGitError(err).kind !== 'divergent') throw err;
+        set({ divergentPull: true });
+        throw new DivergentPullError();
+      }
     }),
+
+  pullWith: async (mode, remember) =>
+    get().runOperation(async () => {
+      set({ divergentPull: false });
+      if (remember) await gitApi.setPullRebase(mode === 'rebase');
+      return settleConflicts(get, () => gitApi.pull(mode));
+    }),
+
+  cancelDivergentPull: () => set({ divergentPull: false }),
 
   push: async () =>
     get().runOperation(async () => {

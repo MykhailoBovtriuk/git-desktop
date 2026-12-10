@@ -24,6 +24,7 @@ interface UiState {
   selectedFile: string | null;
   selectedFileArea: SelectedFileArea | null;
   activeMergeFile: string | null;
+  deferredConflict: string | null;
   toasts: Toast[];
   selectedStash: number | null;
   /**
@@ -56,6 +57,8 @@ interface UiState {
   setSelectedCommit: (hash: string | null) => void;
   setSelectedFile: (path: string | null, area?: SelectedFileArea) => void;
   setActiveMergeFile: (path: string | null) => void;
+  openMergeEditor: (path: string) => void;
+  deferConflict: (key: string | null) => void;
   addToast: (toast: {
     variant: ToastVariant;
     title: string;
@@ -67,7 +70,7 @@ interface UiState {
   setSelectedStash: (index: number | null) => void;
   confirmRequest: (ConfirmOptions & { resolve: (ok: boolean) => void }) | null;
   requestConfirm: (opts: ConfirmOptions) => Promise<boolean>;
-  confirmDanger: (label: string, message: string) => Promise<boolean>;
+  confirmDanger: (label: string, message: string, title?: string) => Promise<boolean>;
   resolveConfirm: (ok: boolean) => void;
 }
 
@@ -78,6 +81,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   selectedFile: null,
   selectedFileArea: null,
   activeMergeFile: null,
+  deferredConflict: null,
   toasts: [],
   selectedStash: null,
   newBranchOpen: false,
@@ -123,6 +127,11 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setSelectedFile: (path, area) =>
     set({ selectedFile: path, selectedFileArea: path ? (area ?? null) : null }),
   setActiveMergeFile: path => set({ activeMergeFile: path }),
+  openMergeEditor: path => {
+    set({ activeMergeFile: path });
+    get().setActiveView('merge-editor');
+  },
+  deferConflict: key => set({ deferredConflict: key }),
   addToast: toast =>
     set(s => ({
       toasts: [...s.toasts, { ...toast, id: crypto.randomUUID() }],
@@ -136,8 +145,8 @@ export const useUiStore = create<UiState>()((set, get) => ({
       get().confirmRequest?.resolve(false);
       set({ confirmRequest: { ...opts, resolve } });
     }),
-  confirmDanger: (label, message) =>
-    get().requestConfirm({ title: label, message, confirmLabel: label, danger: true }),
+  confirmDanger: (label, message, title = label) =>
+    get().requestConfirm({ title, message, confirmLabel: label, danger: true }),
   resolveConfirm: ok => {
     const request = get().confirmRequest;
     if (!request) return;

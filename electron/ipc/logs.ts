@@ -1,6 +1,6 @@
-import { ipcMain, shell } from 'electron';
+import { shell } from 'electron';
 import fs from 'fs/promises';
-import { detailOf, wrap, sendToRenderer, type WindowOptions } from './wrap';
+import { handle, detailOf, wrap, sendToRenderer, type WindowOptions } from './wrap';
 import { assertRepoPath } from '../ipc-validators';
 import { logEvent, reclassifyEntry, setLogSink } from '../log/git-logger';
 import { LogStore, isLogRetention } from '../log/log-store';
@@ -40,7 +40,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
 
   setInterval(() => void store.prune(), PRUNE_EVERY_MS).unref?.();
 
-  ipcMain.handle('log:list', (_e, repoPath: unknown, before: unknown, limit: unknown) =>
+  handle('log:list', (_e, repoPath: unknown, before: unknown, limit: unknown) =>
     wrap(async () => {
       assertLogOwner(repoPath);
       await ready;
@@ -53,7 +53,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
     }),
   );
 
-  ipcMain.handle('log:stats', (_e, repoPath: unknown) =>
+  handle('log:stats', (_e, repoPath: unknown) =>
     wrap(async () => {
       assertLogOwner(repoPath);
       await ready;
@@ -61,7 +61,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
     }),
   );
 
-  ipcMain.handle('log:clear', (_e, repoPath: unknown) =>
+  handle('log:clear', (_e, repoPath: unknown) =>
     wrap(async () => {
       assertLogOwner(repoPath);
       await ready;
@@ -69,9 +69,9 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
     }),
   );
 
-  ipcMain.handle('log:get-retention', () => wrap(() => ready.then(() => store.getRetention())));
+  handle('log:get-retention', () => wrap(() => ready.then(() => store.getRetention())));
 
-  ipcMain.handle('log:set-retention', (_e, retention: unknown) =>
+  handle('log:set-retention', (_e, retention: unknown) =>
     wrap(async () => {
       if (!isLogRetention(retention)) throw new Error('Invalid argument: retention');
       await ready;
@@ -79,7 +79,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
     }),
   );
 
-  ipcMain.handle('log:open-folder', (_e, repoPath: unknown) =>
+  handle('log:open-folder', (_e, repoPath: unknown) =>
     wrap(async () => {
       assertLogOwner(repoPath);
       const dir = store.repoDir(repoPath);
@@ -91,7 +91,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
   );
 
   // The renderer names what failed; which repository it was open on is main's to say.
-  ipcMain.handle('log:report', (_e, op: unknown, message: unknown, stack: unknown) =>
+  handle('log:report', (_e, op: unknown, message: unknown, stack: unknown) =>
     wrap(async () => {
       if (!isReportableOp(op)) throw new Error('Invalid argument: op');
       if (typeof message !== 'string') throw new Error('Invalid argument: message');
@@ -108,7 +108,7 @@ export function registerLogHandlers(options: LogHandlerOptions = {}): LogStore {
   );
 
   // Only kinds that need the renderer's context (who the repo signs in as).
-  ipcMain.handle('log:mark-kind', (_e, id: unknown, kind: unknown) =>
+  handle('log:mark-kind', (_e, id: unknown, kind: unknown) =>
     wrap(async () => {
       if (typeof id !== 'string' || !LOG_ID_RE.test(id)) throw new Error('Invalid argument: id');
       if (!RENDERER_KINDS.includes(kind as GitErrorKind)) throw new Error('Invalid argument: kind');

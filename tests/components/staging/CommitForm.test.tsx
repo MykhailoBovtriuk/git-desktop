@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CommitForm } from '../../../src/components/staging/CommitForm';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   // error.unknown is empty in the real footer namespace — unclassified errors
@@ -12,10 +13,11 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  MergeConflictError: class MergeConflictError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
+vi.mock('../../../src/api/git-api', () => ({
+  gitApi: { getMergeMessage: vi.fn().mockResolvedValue("Merge branch 'feature' into dev") },
+}));
 
 function setupMocks({
   staged = ['file.ts'],
@@ -32,13 +34,13 @@ function setupMocks({
   const repoState = {
     commit: mockCommit,
     status: { staged: staged.map(p => ({ path: p })), unstaged: [] },
-    merging: false,
+    conflict: null,
     remoteHost: null,
     hasIdentity,
   };
   const uiState = { addToast: mockAddToast, openSettings: vi.fn() };
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
+  serveState(useRepoStore, repoState);
+  serveState(useUiStore, uiState);
 
   return { mockCommit, mockAddToast, uiState };
 }
@@ -180,5 +182,39 @@ describe('CommitForm', () => {
       target: { value: 'my commit' },
     });
     expect(screen.getByRole('button', { name: 'commitButton' })).not.toBeDisabled();
+  });
+
+  describe('merge message', () => {
+    const renderMerging = (merging: boolean) => {
+      const repoState = {
+        commit: vi.fn(),
+        status: { staged: [], unstaged: [] },
+        conflict: merging ? { kind: 'merge', files: [], ours: 'dev', theirs: 'feature' } : null,
+        remoteHost: null,
+        hasIdentity: true,
+      };
+      serveState(useRepoStore, repoState);
+      serveState(useUiStore, { addToast: vi.fn(), openSettings: vi.fn() });
+    };
+    const box = () => screen.getByPlaceholderText('commitMessage') as HTMLTextAreaElement;
+
+    it('is cleared when the merge ends without a commit', async () => {
+      renderMerging(true);
+      const { rerender } = render(<CommitForm />);
+      await waitFor(() => expect(box().value).toBe("Merge branch 'feature' into dev"));
+      renderMerging(false);
+      rerender(<CommitForm />);
+      expect(box().value).toBe('');
+    });
+
+    it('stays when the user has edited it', async () => {
+      renderMerging(true);
+      const { rerender } = render(<CommitForm />);
+      await waitFor(() => expect(box().value).not.toBe(''));
+      fireEvent.change(box(), { target: { value: 'my own words' } });
+      renderMerging(false);
+      rerender(<CommitForm />);
+      expect(box().value).toBe('my own words');
+    });
   });
 });

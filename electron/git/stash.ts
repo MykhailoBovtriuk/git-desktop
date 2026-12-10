@@ -41,8 +41,30 @@ export async function stashApply(ctx: GitContext, index: number): Promise<void> 
   await ctx.ensureRepo().raw(['stash', 'apply', `stash@{${index}}`]);
 }
 
-export async function stashPop(ctx: GitContext, index: number): Promise<void> {
+async function stashIndexOf(ctx: GitContext, sha: string): Promise<number | null> {
+  const out = await ctx.ensureRepo().raw(['stash', 'list', '--format=%H']);
+  const index = out.split('\n').indexOf(sha);
+  return index === -1 ? null : index;
+}
+
+/** The popped entry's hash when git kept it, which it does when the pop stops on conflicts. */
+export async function stashPop(ctx: GitContext, index: number): Promise<string | null> {
+  const sha = await ctx.resolveRef(`stash@{${index}}`);
   await ctx.ensureRepo().raw(['stash', 'pop', `stash@{${index}}`]);
+  return sha && (await stashIndexOf(ctx, sha)) !== null ? sha : null;
+}
+
+// By hash, not index: entries shift as others are pushed or dropped.
+export async function stashPopByHash(ctx: GitContext, sha: string): Promise<string | null> {
+  const index = await stashIndexOf(ctx, sha);
+  return index === null ? null : stashPop(ctx, index);
+}
+
+export async function stashDropByHash(ctx: GitContext, sha: string): Promise<boolean> {
+  const index = await stashIndexOf(ctx, sha);
+  if (index === null) return false;
+  await stashDrop(ctx, index);
+  return true;
 }
 
 export async function stashDrop(ctx: GitContext, index: number): Promise<void> {

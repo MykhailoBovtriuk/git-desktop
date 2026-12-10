@@ -107,7 +107,8 @@ export function FileList({
                   }}
                 />
               )}
-              {!staged && onDiscard && (
+              {/* git refuses to check out an unmerged path; the merge editor resolves it. */}
+              {!staged && onDiscard && file.status !== 'U' && (
                 <IconButton
                   icon={DiscardIcon}
                   size="sm"

@@ -11,13 +11,11 @@ import { createStagingSlice } from './repo/staging.slice';
 import { createRemoteSlice } from './repo/remote.slice';
 import { createBranchesSlice } from './repo/branches.slice';
 import { createCheckoutSlice } from './repo/checkout.slice';
-import { createMergeSlice } from './repo/merge.slice';
+import { createConflictSlice } from './repo/conflict.slice';
 import { createRebaseSlice } from './repo/rebase.slice';
 import { createStashSlice } from './repo/stash.slice';
 
 export { LOG_PAGE_SIZE } from './repo/types';
-export { CheckoutConflictError } from './repo/checkout.slice';
-export { MergeConflictError } from './repo/merge.slice';
 export type { RepoState } from './repo/types';
 
 export const useRepoStore = create<RepoState>()(
@@ -29,7 +27,7 @@ export const useRepoStore = create<RepoState>()(
       ...createRemoteSlice(set, get),
       ...createBranchesSlice(set, get),
       ...createCheckoutSlice(set, get),
-      ...createMergeSlice(set, get),
+      ...createConflictSlice(set, get),
       ...createRebaseSlice(set, get),
       ...createStashSlice(set, get),
     }),

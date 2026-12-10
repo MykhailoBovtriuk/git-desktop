@@ -4,7 +4,10 @@ import type {
   Branch,
   GitStatus,
   AheadBehind,
-  MergeState,
+  ConcludeResult,
+  ConflictKind,
+  ConflictState,
+  PullMode,
   RemoteProtocol,
   StashEntry,
   SwitchableProtocol,
@@ -25,9 +28,17 @@ export interface RepoState {
   currentBranch: string;
   status: GitStatus;
   aheadBehind: AheadBehind;
-  mergeState: MergeState | null;
-  merging: boolean;
-  rebasing: boolean;
+  /**
+   * The merge, rebase, cherry-pick, revert, am or stash apply in progress, read from the
+   * repository on every status load; its files are empty once every conflict is resolved.
+   */
+  conflict: ConflictState | null;
+  /** A stash that a pop kept because it stopped on conflicts; dropped once they are resolved. */
+  poppedStash: string | null;
+  /** Local changes set aside so a merge or pull could run; restored when it is over. */
+  parkedStash: string | null;
+  /** A pull stopped because both sides have new commits and git has no pull.rebase. */
+  divergentPull: boolean;
   checkoutConflict: { branch: string } | null;
   stashes: StashEntry[];
   hasMoreCommits: boolean;
@@ -66,6 +77,10 @@ export interface RepoState {
   commit: (message: string) => Promise<void>;
   fetch: () => Promise<void>;
   pull: () => Promise<string>;
+  pullWith: (mode: PullMode, remember: boolean) => Promise<string>;
+  cancelDivergentPull: () => void;
+  /** Stashes local changes, runs `op`, then brings the changes back. */
+  withStashedChanges: <T>(label: string, op: () => Promise<T>) => Promise<T>;
   push: () => Promise<void>;
   publishBranch: () => Promise<void>;
   checkout: (branch: string) => Promise<void>;
@@ -78,11 +93,8 @@ export interface RepoState {
   createBranch: (name: string, changes: 'bring' | 'leave') => Promise<void>;
   deleteBranch: (branch: string, force?: boolean) => Promise<void>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
-  abortMerge: () => Promise<void>;
-  clearMergeState: () => void;
-  concludeMerge: () => Promise<void>;
-  abortRebase: () => Promise<void>;
-  continueRebase: () => Promise<void>;
+  abortConflict: (kind: ConflictKind) => Promise<void>;
+  concludeConflict: (kind: ConflictKind, files: string[]) => Promise<ConcludeResult>;
 }
 
 type RepoSet = StoreApi<RepoState>['setState'];

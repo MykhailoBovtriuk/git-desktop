@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.mocked(useRepoStore).mockReturnValue({
     currentBranch: 'main',
     repoPath: '/home/me/project',
-    mergeState: null,
+    conflict: null,
     lastRefreshError: null,
     refresh,
     loadStatus,
@@ -35,6 +35,20 @@ beforeEach(() => {
 });
 
 describe('Titlebar', () => {
+  it('names the branch being rebased instead of the detached HEAD', () => {
+    vi.mocked(useRepoStore).mockReturnValue({
+      currentBranch: '(no',
+      repoPath: '/home/me/project',
+      conflict: { kind: 'rebase', files: [], ours: 'origin/dev', theirs: 'dev' },
+      lastRefreshError: null,
+      refresh,
+      loadStatus,
+    } as any);
+    render(<Titlebar />);
+    expect(screen.getByText('rebasingBranch')).toBeInTheDocument();
+    expect(screen.queryByText('(no')).not.toBeInTheDocument();
+  });
+
   it('refresh button triggers a full refresh', async () => {
     render(<Titlebar />);
     fireEvent.click(screen.getByLabelText('checkForChanges'));
@@ -51,7 +65,7 @@ describe('Titlebar', () => {
     vi.mocked(useRepoStore).mockReturnValue({
       currentBranch: 'main',
       repoPath: '/home/me/project',
-      mergeState: null,
+      conflict: null,
       lastRefreshError: 'could not resolve host',
       refresh,
       loadStatus,

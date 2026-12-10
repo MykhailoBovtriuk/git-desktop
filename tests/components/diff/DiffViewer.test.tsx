@@ -10,8 +10,6 @@ vi.mock('../../../src/stores/ui-store', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  MergeConflictError: class MergeConflictError extends Error {},
 }));
 // Render every row: jsdom has no layout, so the real virtualizer renders
 // nothing.
@@ -37,6 +35,7 @@ import { useUiStore } from '../../../src/stores/ui-store';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { gitApi } from '../../../src/api/git-api';
 import { useSettingsStore } from '../../../src/stores/settings-store';
+import { serveState } from '../../helpers/store';
 
 const stageHunk = vi.fn().mockResolvedValue(undefined);
 const unstageHunk = vi.fn().mockResolvedValue(undefined);
@@ -71,8 +70,8 @@ beforeEach(() => {
   uiState.activeView = 'changes';
   uiState.selectedCommit = null;
   repoState.status = { staged: [], unstaged: [{ path: 'a.txt', status: 'M', staged: false }] };
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+  serveState(useUiStore, uiState);
+  serveState(useRepoStore, repoState);
 });
 
 describe('DiffViewer', () => {

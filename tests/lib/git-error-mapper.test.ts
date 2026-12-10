@@ -48,6 +48,50 @@ describe('classifyGitError', () => {
     );
   });
 
+  it('does not take a path or branch named "conflict" for a conflict', () => {
+    expect(
+      classifyGitError("error: failed to push some refs to '/work/conflict-tests/origin.git'").kind,
+    ).not.toBe('conflict');
+  });
+
+  it('tells untracked files in the way apart from uncommitted changes', () => {
+    expect(
+      classifyGitError(
+        'error: The following untracked working tree files would be overwritten by merge:\n\tu.txt',
+      ).kind,
+    ).toBe('untracked');
+  });
+
+  it('offers to resolve when a commit meets unmerged files', () => {
+    expect(
+      classifyGitError(
+        'error: Committing is not possible because you have unmerged files.\nfatal: Exiting because of an unresolved conflict.',
+      ),
+    ).toEqual({ kind: 'conflict', action: 'resolveConflicts' });
+  });
+
+  it('classifies a pull on diverged branches as divergent', () => {
+    expect(
+      classifyGitError('fatal: Need to specify how to reconcile divergent branches.').kind,
+    ).toBe('divergent');
+  });
+
+  it('classifies a push rejected for missing remote commits, with a pull action', () => {
+    expect(classifyGitError(' ! [rejected]        dev -> dev (fetch first)')).toEqual({
+      kind: 'pushRejected',
+      action: 'pull',
+    });
+    expect(classifyGitError(' ! [rejected]        dev -> dev (non-fast-forward)').kind).toBe(
+      'pushRejected',
+    );
+  });
+
+  it('classifies a rebase pull blocked by unstaged changes as uncommitted', () => {
+    expect(
+      classifyGitError('error: cannot pull with rebase: You have unstaged changes.').kind,
+    ).toBe('uncommitted');
+  });
+
   it('classifies uncommitted-changes-would-be-overwritten as uncommitted', () => {
     expect(
       classifyGitError(

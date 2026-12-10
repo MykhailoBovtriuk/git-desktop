@@ -5,6 +5,7 @@ import { ProtocolSwitch } from '../../../src/components/account/ProtocolSwitch';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
 import type { RemoteProtocol } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -23,7 +24,7 @@ function setup({
     switchRemoteProtocol: vi.fn().mockResolvedValue(undefined),
   };
   (useUiStore as unknown as { getState: () => unknown }).getState = () => ui;
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repo)) as any);
+  serveState(useRepoStore, repo);
   return { ui, repo };
 }
 

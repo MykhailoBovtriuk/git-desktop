@@ -12,8 +12,9 @@ import { CommitGraph } from '../graph/CommitGraph';
 import { HistoryView } from '../history/HistoryView';
 import { MergeEditor } from '../merge/MergeEditor';
 import { MergeConflictModal } from '../merge/MergeConflictModal';
-import { RebaseBanner } from '../rebase/RebaseBanner';
+import { ConflictBanner } from '../merge/ConflictBanner';
 import { CheckoutConflictModal } from '../checkout/CheckoutConflictModal';
+import { PullStrategyModal } from '../sync/PullStrategyModal';
 import { NewBranchModal } from '../branches/NewBranchModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { StashView } from '../stash/StashView';
@@ -87,7 +88,7 @@ export function Shell() {
   return (
     <div className="h-screen flex flex-col bg-base overflow-hidden">
       <Titlebar />
-      <RebaseBanner />
+      <ConflictBanner />
       <div className="flex flex-1 overflow-hidden">
         {showsOverlay ? (
           <main className="flex-1 overflow-hidden">
@@ -123,6 +124,7 @@ export function Shell() {
       <Footer />
       <MergeConflictModal />
       <CheckoutConflictModal />
+      <PullStrategyModal />
       <NewBranchModal />
       <ConnectionModal />
       <GlobalOverlays />

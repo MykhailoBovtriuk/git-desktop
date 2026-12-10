@@ -1,22 +1,7 @@
-import fs from 'fs/promises';
 import { GitContext } from './context';
 
 export async function rebase(ctx: GitContext, branch: string): Promise<void> {
   await ctx.ensureRepo().rebase([branch]);
-}
-
-export async function isRebasing(ctx: GitContext): Promise<boolean> {
-  for (const dir of ['rebase-merge', 'rebase-apply']) {
-    try {
-      await fs.access(await ctx.gitPath(dir));
-      return true;
-    } catch {}
-  }
-  return false;
-}
-
-export async function abortRebase(ctx: GitContext): Promise<void> {
-  await ctx.ensureRepo().rebase(['--abort']);
 }
 
 export async function continueRebase(ctx: GitContext): Promise<void> {

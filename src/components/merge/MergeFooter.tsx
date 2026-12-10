@@ -2,8 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { Button, Switch } from '../../shared/ui';
 
 interface MergeFooterProps {
-  sourceBranch: string;
-  targetBranch: string;
+  progress: string;
+  abortLabel: string;
+  /** No toggle when the operation has nothing to commit or continue. */
+  autoLabel?: string;
+  autoHint?: string;
   remaining: number;
   autoCommit: boolean;
   toggleAutoCommit: () => void;
@@ -14,8 +17,10 @@ interface MergeFooterProps {
 }
 
 export function MergeFooter({
-  sourceBranch,
-  targetBranch,
+  progress,
+  abortLabel,
+  autoLabel,
+  autoHint,
   remaining,
   autoCommit,
   toggleAutoCommit,
@@ -28,20 +33,22 @@ export function MergeFooter({
   return (
     <div className="h-10 bg-mantle border-t border-surface0 flex items-center justify-between px-3 shrink-0">
       <span className="text-subtext text-xs">
-        {t('mergingArrow', { source: sourceBranch, target: targetBranch })}
+        {progress}
         {remaining > 0 && (
           <span className="text-red"> {t('remainingConflicts', { count: remaining })}</span>
         )}
       </span>
       <div className="flex items-center gap-3">
-        <Switch
-          checked={autoCommit}
-          onToggle={toggleAutoCommit}
-          title={t('autoCommitHint')}
-          label={t('autoCommit')}
-        />
+        {autoLabel && (
+          <Switch
+            checked={autoCommit}
+            onToggle={toggleAutoCommit}
+            title={autoHint}
+            label={autoLabel}
+          />
+        )}
         <Button variant="danger" size="sm" onClick={onAbort} disabled={saving}>
-          {t('abortMerge')}
+          {abortLabel}
         </Button>
         <Button size="sm" onClick={onSave} disabled={saveDisabled}>
           {t('saveMarkResolved')}

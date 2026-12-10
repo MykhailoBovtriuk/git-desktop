@@ -18,7 +18,7 @@
   "createdLeft": "Створено {{name}}, зміни відкладено в stash на {{branch}}",
   "checkout": "Переключитись",
   "mergeIntoCurrent": "Злити з поточною",
-  "rebaseOntoCurrent": "Перебазувати на поточну",
+  "rebaseCurrentOnto": "Перебазувати поточну на цю",
   "deleteBranch": "Видалити гілку",
   "deleteRemoteBranch": "Видалити віддалену гілку",
   "moreActions": "Більше дій",

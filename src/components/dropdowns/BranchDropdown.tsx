@@ -17,11 +17,10 @@ export function BranchDropdown({ onClose }: BranchDropdownProps) {
   const { t } = useTranslation('branches');
   const [search, setSearch] = useState('');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const { branches, mergeState, merging, aheadBehind, remoteHost } = useRepoStore(
+  const { branches, conflict, aheadBehind, remoteHost } = useRepoStore(
     useShallow(s => ({
       branches: s.branches,
-      mergeState: s.mergeState,
-      merging: s.merging,
+      conflict: s.conflict,
       aheadBehind: s.aheadBehind,
       remoteHost: s.remoteHost,
     })),
@@ -57,16 +56,16 @@ export function BranchDropdown({ onClose }: BranchDropdownProps) {
       ahead={b.current ? aheadBehind.ahead : 0}
       behind={b.current ? aheadBehind.behind : 0}
       onCheckout={() => handle(() => checkout(b.name), t('switchedTo', { name: b.name }))}
-      onMerge={() => handle(() => merge(b.name), t('merged', { name: b.name }))}
+      onMerge={() =>
+        handle(() => merge(b.name), t('merged', { name: b.name }), `merging ${b.name}`)
+      }
       onRebase={() => handle(() => rebase(b.name), t('rebasedOnto', { name: b.name }))}
       onDelete={() => (b.remote ? confirmDeleteRemote(b.name) : confirmDeleteLocal(b.name))}
     />
   );
 
   return (
-    <DropdownPanel
-      className={cn('p-2', merging || mergeState ? 'opacity-50 pointer-events-none' : '')}
-    >
+    <DropdownPanel className={cn('p-2', conflict ? 'opacity-50 pointer-events-none' : '')}>
       <TextInput
         variant="search"
         autoFocus

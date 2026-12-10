@@ -19,11 +19,13 @@ import { useGitAction } from '../../src/hooks/use-git-action';
 import { useUiStore } from '../../src/stores/ui-store';
 import { useLogStore } from '../../src/stores/log-store';
 import { useAccountStore } from '../../src/stores/account-store';
+import { useRepoStore } from '../../src/stores/repo-store';
 import {
   CheckoutConflictError,
-  MergeConflictError,
-  useRepoStore,
-} from '../../src/stores/repo-store';
+  ConflictError,
+  ConflictMarkersError,
+  DivergentPullError,
+} from '../../src/lib/repo-errors';
 
 const lastToast = () => {
   const { toasts } = useUiStore.getState();
@@ -112,9 +114,9 @@ describe('useGitAction', () => {
     expect(useUiStore.getState().toasts).toHaveLength(0);
   });
 
-  it('swallows MergeConflictError without a toast', async () => {
+  it('swallows ConflictError without a toast', async () => {
     const { result } = renderHook(() => useGitAction());
-    const ok = await result.current(() => Promise.reject(new MergeConflictError()), {
+    const ok = await result.current(() => Promise.reject(new ConflictError()), {
       title: 'Merge',
     });
     expect(ok).toBe(false);
@@ -242,5 +244,59 @@ describe('useGitAction', () => {
       title: 'Push',
     });
     expect(lastToast().action).toBeUndefined();
+  });
+
+  it('stays silent on a diverged pull: the strategy dialog is on screen', async () => {
+    const { result } = renderHook(() => useGitAction());
+    const ok = await result.current(() => Promise.reject(new DivergentPullError()), {
+      title: 'Pull',
+    });
+    expect(ok).toBe(false);
+    expect(useUiStore.getState().toasts).toHaveLength(0);
+  });
+
+  it('points at the editor when files still hold conflict markers', async () => {
+    const { result } = renderHook(() => useGitAction());
+    await result.current(() => Promise.reject(new ConflictMarkersError(['a.ts'])), {
+      title: 'Stage',
+    });
+
+    const toast = lastToast();
+    expect(toast.message).toBe('friendly:markersLeft');
+    toast.action!.onClick();
+    expect(useUiStore.getState().activeView).toBe('merge-editor');
+    expect(useUiStore.getState().activeMergeFile).toBe('a.ts');
+  });
+
+  it('offers a pull when the push was rejected for missing remote commits', async () => {
+    const pull = vi.fn().mockResolvedValue('1 change');
+    useRepoStore.setState({ pull });
+    const { result } = renderHook(() => useGitAction());
+    await result.current(
+      () => Promise.reject(new Error(' ! [rejected]        dev -> dev (fetch first)')),
+      { title: 'Push' },
+    );
+
+    const toast = lastToast();
+    expect(toast.message).toBe('friendly:error.pushRejected');
+    toast.action!.onClick();
+    await vi.waitFor(() => expect(pull).toHaveBeenCalledTimes(1));
+  });
+
+  it('offers to stash and retry when local changes block the operation', async () => {
+    const retry = vi.fn().mockResolvedValue('ok');
+    const { result } = renderHook(() => useGitAction());
+    await result.current(
+      () =>
+        Promise.reject(
+          new Error('Your local changes to the following files would be overwritten by merge'),
+        ),
+      { title: 'Merge', retryWithStash: retry },
+    );
+
+    const toast = lastToast();
+    expect(toast.action?.label).toBe('friendly:stashAndRetry');
+    toast.action!.onClick();
+    await vi.waitFor(() => expect(retry).toHaveBeenCalledTimes(1));
   });
 });

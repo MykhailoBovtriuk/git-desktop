@@ -13,6 +13,9 @@ export function credentialSafeEnv(): NodeJS.ProcessEnv {
     ...process.env,
     GIT_TERMINAL_PROMPT: '0',
     GIT_ASKPASS: 'echo',
+    // A background status otherwise rewrites the index under index.lock, and a
+    // stage or commit started at that moment fails on the lock.
+    GIT_OPTIONAL_LOCKS: '0',
   };
 }
 

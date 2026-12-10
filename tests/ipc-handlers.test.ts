@@ -60,11 +60,12 @@ describe('registered IPC channels', () => {
     return [...new Set(found)].filter(c => !PUSH_EVENTS.has(c)).sort();
   };
 
-  it('registers the rebase lifecycle channels', () => {
-    const channels = registered();
-    expect(channels).toContain('git:is-rebasing');
-    expect(channels).toContain('git:abort-rebase');
-    expect(channels).toContain('git:continue-rebase');
+  it('lets the banner conclude an operation with no files left', async () => {
+    registerIpcHandlers();
+    const handle = ipcMain.handle as unknown as ReturnType<typeof vi.fn>;
+    const conclude = handle.mock.calls.find(c => c[0] === 'git:conclude-conflict')![1];
+    const result = await conclude({}, 'cherry-pick', [], null);
+    expect(String(result?.error ?? '')).not.toMatch(/Invalid argument/);
   });
 
   it('main-process handlers, preload allowlist and renderer api stay in sync', () => {

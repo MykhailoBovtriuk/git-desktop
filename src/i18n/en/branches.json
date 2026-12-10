@@ -18,7 +18,7 @@
   "createdLeft": "Created {{name}}, stashed your changes on {{branch}}",
   "checkout": "Checkout",
   "mergeIntoCurrent": "Merge into current",
-  "rebaseOntoCurrent": "Rebase onto current",
+  "rebaseCurrentOnto": "Rebase current onto this",
   "deleteBranch": "Delete branch",
   "deleteRemoteBranch": "Delete remote branch",
   "moreActions": "More actions",

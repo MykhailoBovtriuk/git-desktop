@@ -1,5 +1,5 @@
-import { ipcMain, shell } from 'electron';
-import { wrap, wrapLoggedFor, sendToRenderer, type WindowOptions, QUIET } from './wrap';
+import { shell } from 'electron';
+import { handle, wrap, wrapLoggedFor, sendToRenderer, type WindowOptions, QUIET } from './wrap';
 import { assertDimension, assertRepoPath, assertString } from '../ipc-validators';
 import { loadPty } from '../terminal/pty-loader';
 import { detectShells, type ShellSpec } from '../terminal/shell';
@@ -30,7 +30,7 @@ export function registerTerminalHandlers(options: WindowOptions = {}): TerminalC
     return manager;
   };
 
-  ipcMain.handle('term:available', () =>
+  handle('term:available', () =>
     wrap(async (): Promise<TerminalAvailability> => {
       const { pty, reason } = loadPty();
       if (!pty) return { ok: false, reason };
@@ -38,29 +38,27 @@ export function registerTerminalHandlers(options: WindowOptions = {}): TerminalC
     }),
   );
 
-  ipcMain.handle('term:shells', () =>
+  handle('term:shells', () =>
     wrap(async (): Promise<TerminalShell[]> => getShells().map(({ id, label }) => ({ id, label }))),
   );
 
-  ipcMain.handle(
-    'term:create',
-    (_e, repoPath: unknown, shellId: unknown, cols: unknown, rows: unknown) =>
-      wrapLoggedFor(
-        'terminal-create',
-        repoPath,
-        shellId ?? 'default shell',
-        async () => {
-          assertRepoPath(repoPath);
-          if (shellId !== null && shellId !== undefined) assertString(shellId, 'shellId');
-          assertDimension(cols, 'cols');
-          assertDimension(rows, 'rows');
-          return getManager().create({ repoPath, shellId, cols, rows });
-        },
-        QUIET,
-      ),
+  handle('term:create', (_e, repoPath: unknown, shellId: unknown, cols: unknown, rows: unknown) =>
+    wrapLoggedFor(
+      'terminal-create',
+      repoPath,
+      shellId ?? 'default shell',
+      async () => {
+        assertRepoPath(repoPath);
+        if (shellId !== null && shellId !== undefined) assertString(shellId, 'shellId');
+        assertDimension(cols, 'cols');
+        assertDimension(rows, 'rows');
+        return getManager().create({ repoPath, shellId, cols, rows });
+      },
+      QUIET,
+    ),
   );
 
-  ipcMain.handle('term:write', (_e, id: unknown, data: unknown) =>
+  handle('term:write', (_e, id: unknown, data: unknown) =>
     wrapLoggedFor(
       'terminal-io',
       null,
@@ -76,7 +74,7 @@ export function registerTerminalHandlers(options: WindowOptions = {}): TerminalC
     ),
   );
 
-  ipcMain.handle('term:resize', (_e, id: unknown, cols: unknown, rows: unknown) =>
+  handle('term:resize', (_e, id: unknown, cols: unknown, rows: unknown) =>
     wrap(async () => {
       assertString(id, 'id');
       assertDimension(cols, 'cols');
@@ -85,21 +83,21 @@ export function registerTerminalHandlers(options: WindowOptions = {}): TerminalC
     }),
   );
 
-  ipcMain.handle('term:kill', (_e, id: unknown) =>
+  handle('term:kill', (_e, id: unknown) =>
     wrap(async () => {
       assertString(id, 'id');
       manager?.kill(id);
     }),
   );
 
-  ipcMain.handle('term:list', (_e, repoPath: unknown) =>
+  handle('term:list', (_e, repoPath: unknown) =>
     wrap(async () => {
       assertRepoPath(repoPath);
       return manager?.list(repoPath) ?? [];
     }),
   );
 
-  ipcMain.handle('term:buffer', (_e, id: unknown) =>
+  handle('term:buffer', (_e, id: unknown) =>
     wrapLoggedFor(
       'terminal-io',
       null,
@@ -114,7 +112,7 @@ export function registerTerminalHandlers(options: WindowOptions = {}): TerminalC
 
   // Links printed in a terminal can point anywhere, unlike the app's own
   // allowlisted ones; the renderer asks the user before calling this.
-  ipcMain.handle('term:open-link', (_e, url: unknown) =>
+  handle('term:open-link', (_e, url: unknown) =>
     wrap(async () => {
       assertString(url, 'url');
       let parsed: URL;

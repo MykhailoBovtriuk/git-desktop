@@ -1,5 +1,5 @@
 import { GitContext } from './git/context';
-import { wrapLoggedFor } from './ipc/wrap';
+import { handle, wrapLoggedFor } from './ipc/wrap';
 import { registerRepoHandlers, type RepoHandlerOptions } from './ipc/repo';
 import { registerStagingHandlers } from './ipc/staging';
 import { registerRemoteHandlers } from './ipc/remote';
@@ -14,7 +14,6 @@ import { registerAppHandlers } from './ipc/app';
 import { registerUpdateHandlers } from './ipc/update';
 import { registerLogHandlers, type LogHandlerOptions } from './ipc/logs';
 import { registerTerminalHandlers, type TerminalControl } from './ipc/terminal';
-import { ipcMain } from 'electron';
 import { assertRepoPath } from './ipc-validators';
 
 export type IpcHandlerOptions = RepoHandlerOptions & LogHandlerOptions;
@@ -36,7 +35,7 @@ export function registerIpcHandlers(options: IpcHandlerOptions = {}) {
   terminals = registerTerminalHandlers(options);
   const terminalControl = terminals;
 
-  ipcMain.handle('repo:forget', (_e, repoPath: unknown) =>
+  handle('repo:forget', (_e, repoPath: unknown) =>
     wrapLoggedFor('repo-forget', null, repoPath, async () => {
       assertRepoPath(repoPath);
       terminalControl.killRepo(repoPath);
