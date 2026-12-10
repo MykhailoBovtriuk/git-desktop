@@ -13,6 +13,7 @@ import type {
   ProviderOption,
   RepoTestResult,
 } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -76,11 +77,11 @@ function setup({
     forgetSystemCredential: vi.fn(),
   };
   const repo = { repoPath, remoteUrl, remoteHost, remoteProtocol, switchRemoteProtocol };
-  vi.mocked(useAccountStore).mockImplementation(((sel: any) => sel(state)) as any);
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repo)) as any);
+  serveState(useAccountStore, state);
+  serveState(useRepoStore, repo);
   (useRepoStore as unknown as { getState: () => unknown }).getState = () => repo;
   const ui = { requestConfirm: vi.fn(), addToast: vi.fn() };
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(ui)) as any);
+  serveState(useUiStore, ui);
   (useUiStore as unknown as { getState: () => unknown }).getState = () => ui;
   return { openSignIn, signOut, switchRemoteProtocol, runTest };
 }

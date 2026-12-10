@@ -28,7 +28,10 @@ export interface RepoState {
   currentBranch: string;
   status: GitStatus;
   aheadBehind: AheadBehind;
-  /** Read from the repository on every status load, whatever produced the conflict. */
+  /**
+   * The merge, rebase, cherry-pick, revert, am or stash apply in progress, read from the
+   * repository on every status load; its files are empty once every conflict is resolved.
+   */
   conflict: ConflictState | null;
   /** A stash that a pop kept because it stopped on conflicts; dropped once they are resolved. */
   poppedStash: string | null;
@@ -36,8 +39,6 @@ export interface RepoState {
   parkedStash: string | null;
   /** A pull stopped because both sides have new commits and git has no pull.rebase. */
   divergentPull: boolean;
-  merging: boolean;
-  rebasing: boolean;
   checkoutConflict: { branch: string } | null;
   stashes: StashEntry[];
   hasMoreCommits: boolean;
@@ -93,10 +94,7 @@ export interface RepoState {
   deleteBranch: (branch: string, force?: boolean) => Promise<void>;
   deleteRemoteBranch: (remote: string, branch: string) => Promise<void>;
   abortConflict: (kind: ConflictKind) => Promise<void>;
-  /** Resolves to whether a popped stash was dropped. */
   concludeConflict: (kind: ConflictKind, files: string[]) => Promise<ConcludeResult>;
-  abortRebase: () => Promise<void>;
-  continueRebase: () => Promise<void>;
 }
 
 type RepoSet = StoreApi<RepoState>['setState'];

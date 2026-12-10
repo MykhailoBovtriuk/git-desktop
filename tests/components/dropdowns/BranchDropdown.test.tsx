@@ -7,10 +7,6 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  ConflictError: class ConflictError extends Error {},
-  ConflictMarkersError: class ConflictMarkersError extends Error {},
-  DivergentPullError: class DivergentPullError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
 vi.mock('../../../src/stores/account-store', () => ({
@@ -20,6 +16,7 @@ vi.mock('../../../src/stores/account-store', () => ({
 import { BranchDropdown } from '../../../src/components/dropdowns/BranchDropdown';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const repoState: any = {
   branches: [
@@ -38,18 +35,16 @@ const repoState: any = {
   deleteBranch: vi.fn(),
   deleteRemoteBranch: vi.fn(),
   conflict: null,
-  merging: false,
 };
 const uiState: any = { addToast: vi.fn(), requestConfirm: vi.fn(), openNewBranch: vi.fn() };
 
 beforeEach(() => {
   vi.clearAllMocks();
   repoState.conflict = null;
-  repoState.merging = false;
   repoState.aheadBehind = { ahead: 0, behind: 2, upstream: 'origin/main' };
   repoState.remoteHost = 'github.com';
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
+  serveState(useRepoStore, repoState);
+  serveState(useUiStore, uiState);
 });
 
 const panel = (container: HTMLElement) => container.querySelector('.p-2') as HTMLElement;
@@ -60,9 +55,8 @@ describe('BranchDropdown merge lock', () => {
     expect(panel(container).className).not.toContain('pointer-events-none');
   });
 
-  it('is locked when merging even without conflicts', () => {
-    repoState.merging = true;
-    repoState.conflict = null;
+  it('is locked while a merge waits for its commit, with every file resolved', () => {
+    repoState.conflict = { kind: 'merge', files: [], ours: 'main', theirs: 'f' };
     const { container } = render(<BranchDropdown onClose={() => {}} />);
     expect(panel(container).className).toContain('pointer-events-none');
   });

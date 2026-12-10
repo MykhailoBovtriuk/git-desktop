@@ -8,12 +8,15 @@ import { useBusy } from '../../hooks/use-busy';
 import { useGitAction } from '../../hooks/use-git-action';
 import {
   dropSide as dropSegSide,
+  isResolved,
+  keepsBothUntouched,
   parseConflicts,
   rebuild,
   toggleLine as toggleSegLine,
   withCustomText,
-  type Choice,
+  withPreset,
   type ConflictSegment,
+  type Preset,
   type Segment,
   type Side,
 } from '../../lib/merge-conflicts';
@@ -85,7 +88,7 @@ export function useMergeEditor() {
 
   const loadedSegs = activeMergeFile ? segsByFile[activeMergeFile] : undefined;
   const segs = loadedSegs ?? [];
-  const remaining = segs.filter(s => s.type === 'conflict' && s.choice === null).length;
+  const remaining = segs.filter(s => s.type === 'conflict' && !isResolved(s)).length;
   const wholeFile = activeFile ? wholeFileReason(activeFile, loadedSegs) : null;
   const kindKey = `kinds.${session?.kind ?? 'merge'}`;
   const names = { ours: session?.ours ?? '', theirs: session?.theirs ?? '' };
@@ -99,19 +102,19 @@ export function useMergeEditor() {
       ),
     }));
   };
-  const setChoice = (idx: number, choice: Choice) =>
-    updateBlock(idx, s => ({ ...s, choice, picks: undefined, custom: undefined }));
+  const setPreset = (idx: number, preset: Preset | null) =>
+    updateBlock(idx, s => withPreset(s, preset));
   const toggleLine = (idx: number, side: Side, line: number) =>
     updateBlock(idx, s => toggleSegLine(s, side, line));
   const dropSide = (idx: number, side: Side) => updateBlock(idx, s => dropSegSide(s, side));
   const setCustom = (idx: number, text: string) => updateBlock(idx, s => withCustomText(s, text));
 
-  const setAll = (choice: Choice) => {
+  const setAll = (preset: Preset | null) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
       [activeMergeFile]: m[activeMergeFile].map(s =>
-        s.type === 'conflict' ? { ...s, choice, picks: undefined, custom: undefined } : s,
+        s.type === 'conflict' ? withPreset(s, preset) : s,
       ),
     }));
   };
@@ -165,12 +168,14 @@ export function useMergeEditor() {
       return;
     }
     if (wholeFile) return;
-    const keptBoth = segs.filter(
-      s => s.type === 'conflict' && (s.choice === 'both' || s.choice === 'bothTheirsFirst'),
-    ).length;
+    const keptBoth = segs.filter(s => s.type === 'conflict' && keepsBothUntouched(s)).length;
     const commitsNow = autoCommit && session.kind !== 'stash';
     if (keptBoth && commitsNow) {
-      const ok = await confirmDanger(t('saveAnyway'), t('keptBoth', { count: keptBoth }));
+      const ok = await confirmDanger(
+        t('saveAnyway'),
+        t('keptBoth', { count: keptBoth }),
+        t('keptBothTitle'),
+      );
       if (!ok) return;
     }
     const file = activeMergeFile;
@@ -222,7 +227,7 @@ export function useMergeEditor() {
     saveDisabled,
     autoCommit,
     toggleAutoCommit,
-    setChoice,
+    setPreset,
     toggleLine,
     dropSide,
     setCustom,

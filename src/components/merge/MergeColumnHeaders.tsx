@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import type { Choice } from '../../lib/merge-conflicts';
+import type { Preset } from '../../lib/merge-conflicts';
 
 const colHead = 'flex-1 flex items-center justify-between px-3 py-1';
 
 interface MergeColumnHeadersProps {
   oursLabel: string;
   theirsLabel: string;
-  onAll: (choice: Choice) => void;
+  onAll: (preset: Preset | null) => void;
 }
 
 export function MergeColumnHeaders({ oursLabel, theirsLabel, onAll }: MergeColumnHeadersProps) {

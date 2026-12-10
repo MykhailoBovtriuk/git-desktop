@@ -24,6 +24,7 @@ vi.mock('../../../src/components/stash/RawDiff', () => ({
 import { StashView } from '../../../src/components/stash/StashView';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const baseRepo = {
   stashes: [],
@@ -69,8 +70,8 @@ describe('StashView selection stability', () => {
   const setup = (stashes: unknown[], selectedStash: number | null) => {
     const repoState = { ...baseRepo, stashes };
     const uiState = { selectedStash, setSelectedStash: vi.fn(), addToast: vi.fn() };
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
+    serveState(useRepoStore, repoState);
+    serveState(useUiStore, uiState);
     return { repoState, uiState };
   };
 

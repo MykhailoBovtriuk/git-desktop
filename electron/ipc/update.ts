@@ -1,6 +1,6 @@
-import { app, ipcMain } from 'electron';
+import { app } from 'electron';
 import path from 'path';
-import { wrap, wrapLoggedFor, sendToRenderer, type WindowOptions, QUIET } from './wrap';
+import { handle, wrap, wrapLoggedFor, sendToRenderer, type WindowOptions, QUIET } from './wrap';
 import { assertString } from '../ipc-validators';
 import { lookupReleases } from '../update/github';
 import { downloadUrlFor, linuxPackageFormat } from '../update/assets';
@@ -151,7 +151,7 @@ export function registerUpdateHandlers(options: WindowOptions = {}) {
     sendToRenderer(options, 'app:update-progress', progress);
   };
 
-  ipcMain.handle('app:check-for-update', (_e, includePrerelease: unknown, force: unknown) =>
+  handle('app:check-for-update', (_e, includePrerelease: unknown, force: unknown) =>
     wrapLoggedFor(
       'update-check',
       null,
@@ -161,19 +161,19 @@ export function registerUpdateHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('app:download-update', (_e, version: unknown) =>
+  handle('app:download-update', (_e, version: unknown) =>
     wrapLoggedFor('update-download', null, version, () => startDownload(version), {
       expected: err => (err as { name?: unknown } | null)?.name === 'AbortError',
     }),
   );
 
-  ipcMain.handle('app:cancel-update-download', () =>
+  handle('app:cancel-update-download', () =>
     wrap(async () => {
       active?.controller.abort();
     }),
   );
 
-  ipcMain.handle('app:install-update', () =>
+  handle('app:install-update', () =>
     wrapLoggedFor('update-install', null, lastDownload?.version, async () => {
       if (!lastDownload) throw new Error(NO_DOWNLOAD);
       await launchInstaller(lastDownload.filePath);

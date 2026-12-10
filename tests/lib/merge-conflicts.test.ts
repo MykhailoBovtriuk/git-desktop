@@ -4,8 +4,10 @@ import {
   parseConflicts,
   rebuild,
   dropSide,
+  presetOf,
   toggleLine,
   withCustomText,
+  withPreset,
   type ConflictSegment,
   type Segment,
 } from '../../src/lib/merge-conflicts';
@@ -16,8 +18,8 @@ const conflictOf = (segs: Segment[]) => {
   return seg;
 };
 
-const resolve = (segs: Segment[], choice: 'ours' | 'theirs' | 'both') =>
-  segs.map(s => (s.type === 'conflict' ? { ...s, choice } : s));
+const resolve = (segs: Segment[], preset: 'ours' | 'theirs' | 'both') =>
+  segs.map(s => (s.type === 'conflict' ? withPreset(s, preset) : s));
 
 describe('parseConflicts', () => {
   it('splits common text and a conflict block', () => {
@@ -26,7 +28,12 @@ describe('parseConflicts', () => {
     );
     expect(segs).toHaveLength(3);
     expect(segs[0]).toMatchObject({ type: 'common', lines: ['before'] });
-    expect(conflictOf(segs)).toMatchObject({ ours: ['mine'], theirs: ['theirs'], choice: null });
+    expect(conflictOf(segs)).toMatchObject({
+      ours: ['mine'],
+      theirs: ['theirs'],
+      picks: null,
+      custom: null,
+    });
     expect(segs[2]).toMatchObject({ type: 'common', lines: ['after'] });
   });
 
@@ -130,14 +137,14 @@ describe('mixing a block', () => {
   });
 
   it('starts from the side already chosen when a line is clicked', () => {
-    const s = toggleLine({ ...block(['a1', 'a2'], ['b1']), choice: 'ours' }, 'ours', 0);
+    const s = toggleLine(withPreset(block(['a1', 'a2'], ['b1']), 'ours'), 'ours', 0);
     expect(blockResult(s)).toEqual(['a2']);
   });
 
   it('keeps both sides in either order', () => {
     const s = block(['a'], ['b']);
-    expect(blockResult({ ...s, choice: 'both' })).toEqual(['a', 'b']);
-    expect(blockResult({ ...s, choice: 'bothTheirsFirst' })).toEqual(['b', 'a']);
+    expect(blockResult(withPreset(s, 'both'))).toEqual(['a', 'b']);
+    expect(blockResult(withPreset(s, 'bothTheirsFirst'))).toEqual(['b', 'a']);
   });
 
   it('uses typed text as the result, keeping CRLF endings', () => {
@@ -152,13 +159,26 @@ describe('mixing a block', () => {
     expect(blockResult(dropSide(s, 'ours'))).toEqual(['b2']);
   });
 
+  it('dropping a side of a typed block replaces the text with the other side', () => {
+    const s = withCustomText(block(['a'], ['b']), 'typed');
+    expect(blockResult(dropSide(s, 'ours'))).toEqual(['b']);
+  });
+
   it('dropping a side of an unresolved block leaves the other side', () => {
     expect(blockResult(dropSide(block(['a'], ['b']), 'theirs'))).toEqual(['a']);
   });
 
   it('dropping both sides leaves the block empty', () => {
-    const s = dropSide(dropSide({ ...block(['a'], ['b']), choice: 'both' }, 'ours'), 'theirs');
+    const s = dropSide(dropSide(withPreset(block(['a'], ['b']), 'both'), 'ours'), 'theirs');
     expect(blockResult(s)).toEqual([]);
+  });
+
+  it('names the whole-block choice the picks amount to', () => {
+    const s = block(['a'], ['b']);
+    expect(presetOf(withPreset(s, 'bothTheirsFirst'))).toBe('bothTheirsFirst');
+    expect(presetOf(toggleLine(withPreset(s, 'both'), 'theirs', 0))).toBe('ours');
+    expect(presetOf(toggleLine(s, 'theirs', 0))).toBe('theirs');
+    expect(presetOf(s)).toBeNull();
   });
 
   it('an emptied text removes the block entirely', () => {

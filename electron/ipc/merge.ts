@@ -1,16 +1,14 @@
-import { ipcMain } from 'electron';
 import { GitContext } from '../git/context';
 import * as merge from '../git/merge';
 import * as conflicts from '../git/conflicts';
-import type { ConflictKind, ConflictSide } from '../../src/types';
+import type { ConflictKind } from '../../src/types';
 import {
   assertString,
   assertBranchName,
   assertStringArray,
   assertCommitHash,
 } from '../ipc-validators';
-import { wrapLogged, wrapRead } from './wrap';
-import { markCurrent } from '../log/git-logger';
+import { handle, wrapLogged, wrapRead } from './wrap';
 
 function assertConflictKind(value: unknown): asserts value is ConflictKind {
   if (!conflicts.CONFLICT_KINDS.includes(value as ConflictKind)) {
@@ -18,60 +16,44 @@ function assertConflictKind(value: unknown): asserts value is ConflictKind {
   }
 }
 
-// git reports a stopped stash apply or pull on stdout with no stderr, which
-// simple-git takes for success: the log entry would otherwise say so too.
-export async function noteConflicts<T>(ctx: GitContext, run: () => Promise<T>): Promise<T> {
-  const result = await run();
-  const state = await conflicts.getConflictState(ctx).catch(() => null);
-  if (state) {
-    markCurrent({
-      status: 'warning',
-      error: `Stopped on conflicts in ${state.files.length} file(s): ${state.files.map(f => f.path).join(', ')}`,
-    });
-  }
-  return result;
-}
-
 export function registerMergeHandlers(ctx: GitContext) {
-  ipcMain.handle('git:merge', (_e, branch: string) =>
+  handle('git:merge', (_e, branch: unknown) =>
     wrapLogged('merge', ctx, branch, () => {
       assertBranchName(branch, 'branch');
-      return noteConflicts(ctx, () => merge.merge(ctx, branch));
+      return conflicts.noteConflicts(ctx, () => merge.merge(ctx, branch));
     }),
   );
 
-  ipcMain.handle('git:get-conflict-state', () =>
+  handle('git:get-conflict-state', () =>
     wrapRead(ctx, 'conflicts', () => conflicts.getConflictState(ctx)),
   );
 
-  ipcMain.handle('git:abort-conflict', (_e, kind: ConflictKind) =>
+  handle('git:abort-conflict', (_e, kind: unknown) =>
     wrapLogged('merge-abort', ctx, kind, () => {
       assertConflictKind(kind);
       return conflicts.abortConflict(ctx, kind);
     }),
   );
 
-  ipcMain.handle(
-    'git:conclude-conflict',
-    (_e, kind: ConflictKind, files: string[], dropStash: string | null) =>
-      wrapLogged('merge-conclude', ctx, kind, () => {
-        assertConflictKind(kind);
-        // Empty when the banner finishes an operation whose files were all resolved.
-        if (!Array.isArray(files)) throw new Error('Invalid argument: files must be an array');
-        if (files.length) assertStringArray(files, 'files');
-        if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
-        return conflicts.concludeConflict(ctx, kind, files, dropStash);
-      }),
+  handle('git:conclude-conflict', (_e, kind: unknown, files: unknown, dropStash: unknown) =>
+    wrapLogged('merge-conclude', ctx, kind, () => {
+      assertConflictKind(kind);
+      // Empty when the banner finishes an operation whose files were all resolved.
+      if (!Array.isArray(files)) throw new Error('Invalid argument: files must be an array');
+      if (files.length) assertStringArray(files, 'files');
+      if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
+      return conflicts.concludeConflict(ctx, kind, files, dropStash);
+    }),
   );
 
-  ipcMain.handle('git:files-with-conflict-markers', (_e, paths: string[]) =>
+  handle('git:files-with-conflict-markers', (_e, paths: unknown) =>
     wrapRead(ctx, 'conflict markers', () => {
       assertStringArray(paths, 'paths');
       return conflicts.filesWithConflictMarkers(ctx, paths);
     }),
   );
 
-  ipcMain.handle('git:resolve-with', (_e, filePath: string, side: ConflictSide) =>
+  handle('git:resolve-with', (_e, filePath: unknown, side: unknown) =>
     wrapLogged('resolve', ctx, `${filePath} (${side})`, () => {
       assertString(filePath, 'filePath');
       if (side !== 'ours' && side !== 'theirs') throw new Error('Invalid conflict side');
@@ -79,13 +61,11 @@ export function registerMergeHandlers(ctx: GitContext) {
     }),
   );
 
-  ipcMain.handle('git:is-merging', () => wrapRead(ctx, 'merge state', () => merge.isMerging(ctx)));
-
-  ipcMain.handle('git:get-merge-message', () =>
+  handle('git:get-merge-message', () =>
     wrapRead(ctx, 'merge message', () => merge.getMergeMessage(ctx)),
   );
 
-  ipcMain.handle('git:mark-resolved', (_e, filePath: string) =>
+  handle('git:mark-resolved', (_e, filePath: unknown) =>
     wrapLogged('resolve', ctx, filePath, () => {
       assertString(filePath, 'filePath');
       return merge.markResolved(ctx, filePath);

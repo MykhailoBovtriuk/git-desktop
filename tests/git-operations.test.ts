@@ -7,6 +7,7 @@ import { GitContext } from '../electron/git/context';
 import * as branchesGit from '../electron/git/branches';
 import * as filesGit from '../electron/git/files';
 import * as historyGit from '../electron/git/history';
+import * as conflictsGit from '../electron/git/conflicts';
 import * as mergeGit from '../electron/git/merge';
 import * as rebaseGit from '../electron/git/rebase';
 import * as remoteGit from '../electron/git/remote';
@@ -481,20 +482,20 @@ describe('rebase lifecycle', () => {
     return { mainBranch };
   }
 
-  it('isRebasing is false in a normal repo state', async () => {
+  it('no operation is in progress in a normal repo state', async () => {
     await git.openRepo(tmpDir);
-    expect(await rebaseGit.isRebasing(git)).toBe(false);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
   });
 
-  it('conflicted rebase rejects, isRebasing becomes true, abortRebase restores a clean tree', async () => {
+  it('conflicted rebase rejects, shows as a rebase, and aborting restores a clean tree', async () => {
     await git.openRepo(tmpDir);
     const { mainBranch } = makeRebaseConflict();
 
     await expect(rebaseGit.rebase(git, mainBranch)).rejects.toThrow();
-    expect(await rebaseGit.isRebasing(git)).toBe(true);
+    expect((await conflictsGit.getConflictState(git))?.kind).toBe('rebase');
 
-    await rebaseGit.abortRebase(git);
-    expect(await rebaseGit.isRebasing(git)).toBe(false);
+    await conflictsGit.abortConflict(git, 'rebase');
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
 
     const status = await statusGit.getStatus(git);
     expect(status.staged).toEqual([]);
@@ -508,13 +509,13 @@ describe('rebase lifecycle', () => {
 
     await expect(rebaseGit.rebase(git, mainBranch)).rejects.toThrow();
     await expect(rebaseGit.continueRebase(git)).rejects.toThrow();
-    expect(await rebaseGit.isRebasing(git)).toBe(true);
+    expect((await conflictsGit.getConflictState(git))?.kind).toBe('rebase');
 
     fs.writeFileSync(path.join(tmpDir, 'file.txt'), 'resolved');
     execSync('git add file.txt', { cwd: tmpDir });
     await rebaseGit.continueRebase(git);
 
-    expect(await rebaseGit.isRebasing(git)).toBe(false);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
     const log = await historyGit.getLog(git, 10, 0);
     expect(log.map(c => c.message)).toContain('feature edit');
     expect(log.map(c => c.message)).toContain('main edit');
@@ -527,6 +528,18 @@ describe('credential prompt safety (Fix 2)', () => {
     expect(env.GIT_TERMINAL_PROMPT).toBe('0');
     expect(env.GIT_ASKPASS).toBe('echo');
     expect(env.PATH).toBe(process.env.PATH);
+  });
+
+  it('a background status leaves the index alone, so a stage started meanwhile finds no index.lock', async () => {
+    await git.openRepo(tmpDir);
+    const index = path.join(tmpDir, '.git', 'index');
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(path.join(tmpDir, 'file.txt'), later, later);
+    const before = fs.statSync(index).mtimeMs;
+
+    await statusGit.getStatus(git);
+
+    expect(fs.statSync(index).mtimeMs).toBe(before);
   });
 });
 

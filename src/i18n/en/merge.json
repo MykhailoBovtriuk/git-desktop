@@ -22,8 +22,9 @@
   "blockEdit": "Edit the result of this block",
   "addLine": "Add this line to the end of the result",
   "removeLine": "Remove this line from the result",
-  "keptBoth_one": "One block keeps both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace. Check the result before it is committed.",
-  "keptBoth_other": "{{count}} blocks keep both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace. Check the result before it is committed.",
+  "keptBothTitle": "Check the result before it is committed",
+  "keptBoth_one": "One block keeps both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace.",
+  "keptBoth_other": "{{count}} blocks keep both sides exactly as they are. Lines joined this way often break code, for example a function left without its closing brace.",
   "saveAnyway": "Save anyway",
   "remainingConflicts_one": "· {{count}} conflict remaining",
   "remainingConflicts_other": "· {{count}} conflicts remaining",
@@ -66,7 +67,8 @@
       "ours": "UPSTREAM ({{name}})",
       "theirs": "YOUR COMMIT ({{name}})",
       "autoConclude": "Auto-continue",
-      "autoConcludeHint": "When all conflicts are resolved, continue the rebase automatically"
+      "autoConcludeHint": "When all conflicts are resolved, continue the rebase automatically",
+      "paused": "Rebase paused. Continue when you are ready."
     },
     "cherry-pick": {
       "title": "Cherry-pick Conflict",
@@ -80,7 +82,8 @@
       "ours": "CURRENT ({{name}})",
       "theirs": "CHERRY-PICKED ({{name}})",
       "autoConclude": "Auto-commit",
-      "autoConcludeHint": "When all conflicts are resolved, create the commit automatically"
+      "autoConcludeHint": "When all conflicts are resolved, create the commit automatically",
+      "empty": "The cherry-picked commit changes nothing here. Skip it or abort."
     },
     "revert": {
       "title": "Revert Conflict",
@@ -94,7 +97,8 @@
       "ours": "CURRENT ({{name}})",
       "theirs": "REVERTED ({{name}})",
       "autoConclude": "Auto-commit",
-      "autoConcludeHint": "When all conflicts are resolved, create the commit automatically"
+      "autoConcludeHint": "When all conflicts are resolved, create the commit automatically",
+      "empty": "Reverting changes nothing here. Skip it or abort."
     },
     "am": {
       "title": "Patch Conflict",
@@ -108,7 +112,8 @@
       "ours": "CURRENT ({{name}})",
       "theirs": "PATCH",
       "autoConclude": "Auto-continue",
-      "autoConcludeHint": "When all conflicts are resolved, continue git am automatically"
+      "autoConcludeHint": "When all conflicts are resolved, continue git am automatically",
+      "empty": "The patch did not apply, or nothing of it is left. Apply it by hand and stage the result to continue, skip it, or abort."
     },
     "stash": {
       "title": "Stash Conflict",
@@ -125,5 +130,8 @@
   "allResolved": "All conflicts are resolved. Continue to finish.",
   "continue": "Continue",
   "skipped": "Nothing to commit",
-  "skippedMessage": "The result is the same as {{ours}}, so this step made no commit and was skipped."
+  "skippedMessage": "The result is the same as {{ours}}, so this step made no commit and was skipped.",
+  "skip": "Skip",
+  "stepSkipped": "Step skipped",
+  "stepSkippedMessage": "{{ours}} is unchanged."
 }

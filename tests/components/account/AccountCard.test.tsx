@@ -13,6 +13,7 @@ import type {
   RepoIdentity,
   RepoTestResult,
 } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -90,10 +91,10 @@ function setup({
     clearTest: vi.fn(),
   };
   const ui = { requestConfirm: vi.fn().mockResolvedValue(true), addToast: vi.fn() };
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repo)) as any);
+  serveState(useRepoStore, repo);
   (useRepoStore as unknown as { getState: () => unknown }).getState = () => repo;
-  vi.mocked(useAccountStore).mockImplementation(((sel: any) => sel(account)) as any);
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(ui)) as any);
+  serveState(useAccountStore, account);
+  serveState(useUiStore, ui);
   return { repo, account, ui };
 }
 

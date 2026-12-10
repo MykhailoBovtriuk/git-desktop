@@ -2,13 +2,7 @@ import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
 import { classifyGitError } from '../../lib/git-error-mapper';
 import { settleConflicts } from './conflict.slice';
-
-export class CheckoutConflictError extends Error {
-  constructor() {
-    super('checkout blocked: local changes would be overwritten');
-    this.name = 'CheckoutConflictError';
-  }
-}
+import { CheckoutConflictError } from '../../lib/repo-errors';
 
 type CheckoutSlice = Pick<
   RepoState,

@@ -7,10 +7,6 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  ConflictError: class ConflictError extends Error {},
-  ConflictMarkersError: class ConflictMarkersError extends Error {},
-  DivergentPullError: class DivergentPullError extends Error {},
 }));
 vi.mock('../../../src/stores/ui-store', () => ({ useUiStore: vi.fn() }));
 vi.mock('../../../src/hooks/use-git-action', () => ({ useGitAction: () => runAction }));
@@ -18,6 +14,7 @@ vi.mock('../../../src/hooks/use-git-action', () => ({ useGitAction: () => runAct
 import { NewBranchModal } from '../../../src/components/branches/NewBranchModal';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const runAction = vi.fn(async (fn: () => Promise<unknown>) => {
   await fn();
@@ -56,16 +53,16 @@ const typeName = (name: string) =>
 describe('NewBranchModal', () => {
   it('renders nothing when it has not been opened', () => {
     uiState.newBranchOpen = false;
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
 
     const { container } = render(<NewBranchModal />);
     expect(container.firstChild).toBeNull();
   });
 
   it('will not create a branch with a blank name', () => {
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
     render(<NewBranchModal />);
 
     expect(screen.getByText('create').closest('button')).toBeDisabled();
@@ -74,8 +71,8 @@ describe('NewBranchModal', () => {
   });
 
   it('creates straight away on a clean tree, with no question asked', async () => {
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
     render(<NewBranchModal />);
 
     typeName('feature/login');
@@ -90,8 +87,8 @@ describe('NewBranchModal', () => {
 
   it('asks what to do with uncommitted changes, and carries them over', async () => {
     dirty();
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
     render(<NewBranchModal />);
 
     typeName('feature/login');
@@ -108,8 +105,8 @@ describe('NewBranchModal', () => {
 
   it('leaves the changes behind when asked to', async () => {
     dirty();
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
     render(<NewBranchModal />);
 
     typeName('feature/login');
@@ -123,8 +120,8 @@ describe('NewBranchModal', () => {
 
   it('keeps the dialog open with the name intact when git refuses', async () => {
     runAction.mockResolvedValue(false);
-    vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
-    vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+    serveState(useUiStore, uiState);
+    serveState(useRepoStore, repoState);
     render(<NewBranchModal />);
 
     typeName('main');

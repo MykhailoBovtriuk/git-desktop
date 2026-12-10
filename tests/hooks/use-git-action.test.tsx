@@ -19,13 +19,13 @@ import { useGitAction } from '../../src/hooks/use-git-action';
 import { useUiStore } from '../../src/stores/ui-store';
 import { useLogStore } from '../../src/stores/log-store';
 import { useAccountStore } from '../../src/stores/account-store';
+import { useRepoStore } from '../../src/stores/repo-store';
 import {
   CheckoutConflictError,
   ConflictError,
   ConflictMarkersError,
   DivergentPullError,
-  useRepoStore,
-} from '../../src/stores/repo-store';
+} from '../../src/lib/repo-errors';
 
 const lastToast = () => {
   const { toasts } = useUiStore.getState();

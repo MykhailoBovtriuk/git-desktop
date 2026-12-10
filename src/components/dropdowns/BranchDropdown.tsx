@@ -17,11 +17,10 @@ export function BranchDropdown({ onClose }: BranchDropdownProps) {
   const { t } = useTranslation('branches');
   const [search, setSearch] = useState('');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const { branches, conflict, merging, aheadBehind, remoteHost } = useRepoStore(
+  const { branches, conflict, aheadBehind, remoteHost } = useRepoStore(
     useShallow(s => ({
       branches: s.branches,
       conflict: s.conflict,
-      merging: s.merging,
       aheadBehind: s.aheadBehind,
       remoteHost: s.remoteHost,
     })),
@@ -66,9 +65,7 @@ export function BranchDropdown({ onClose }: BranchDropdownProps) {
   );
 
   return (
-    <DropdownPanel
-      className={cn('p-2', merging || conflict ? 'opacity-50 pointer-events-none' : '')}
-    >
+    <DropdownPanel className={cn('p-2', conflict ? 'opacity-50 pointer-events-none' : '')}>
       <TextInput
         variant="search"
         autoFocus

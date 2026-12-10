@@ -9,10 +9,6 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  ConflictError: class ConflictError extends Error {},
-  ConflictMarkersError: class ConflictMarkersError extends Error {},
-  DivergentPullError: class DivergentPullError extends Error {},
 }));
 vi.mock('../../../src/components/staging/CommitForm', () => ({
   CommitForm: () => null,
@@ -21,6 +17,7 @@ vi.mock('../../../src/components/staging/CommitForm', () => ({
 import { ChangesSection } from '../../../src/components/staging/ChangesSection';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const repoState = {
   status: {
@@ -35,7 +32,7 @@ const repoState = {
 beforeEach(() => {
   vi.clearAllMocks();
   useUiStore.setState({ toasts: [], confirmRequest: null });
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+  serveState(useRepoStore, repoState);
 });
 
 describe('ChangesSection error surfacing', () => {

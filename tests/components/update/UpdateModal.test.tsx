@@ -10,6 +10,7 @@ import type {
   UpdatePhase,
   UpdateProgress,
 } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -65,7 +66,7 @@ function setup({
     error,
     ...actions,
   };
-  vi.mocked(useUpdateStore).mockImplementation(((sel: any) => sel(state)) as any);
+  serveState(useUpdateStore, state);
   return actions;
 }
 

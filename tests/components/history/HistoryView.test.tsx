@@ -30,6 +30,7 @@ import { HistoryView } from '../../../src/components/history/HistoryView';
 import { useUiStore } from '../../../src/stores/ui-store';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { gitApi } from '../../../src/api/git-api';
+import { serveState } from '../../helpers/store';
 
 const setActiveView = vi.fn();
 const setSelectedFile = vi.fn();
@@ -49,13 +50,13 @@ const repoState = { commits: [commit('A'), commit('B')] };
 
 function mockUiState(selectedCommit: string | null, selectedFile: string | null) {
   const state = { setActiveView, selectedCommit, setSelectedFile, selectedFile, addToast };
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(state)) as any);
+  serveState(useUiStore, state);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(gitApi.getCommitDiff).mockResolvedValue([]);
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+  serveState(useRepoStore, repoState);
 });
 
 describe('HistoryView', () => {

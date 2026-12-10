@@ -7,8 +7,9 @@ import type {
   ConflictState,
 } from '../../src/types';
 import { GitContext } from './context';
-import { continueRebase, isApplyingMailbox, isRebasing } from './rebase';
+import { continueRebase } from './rebase';
 import { stashDropByHash } from './stash';
+import { markCurrent } from '../log/git-logger';
 
 // Past this size a file is offered as a whole-file choice, not loaded into the editor.
 const MAX_EDITABLE_BYTES = 5 * 1024 * 1024;
@@ -30,12 +31,18 @@ async function readGitFile(ctx: GitContext, name: string): Promise<string | null
   }
 }
 
+async function gitPathExists(ctx: GitContext, name: string): Promise<boolean> {
+  try {
+    await fs.access(await ctx.gitPath(name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function rebaseDir(ctx: GitContext): Promise<string | null> {
   for (const dir of ['rebase-merge', 'rebase-apply']) {
-    try {
-      await fs.access(await ctx.gitPath(dir));
-      return dir;
-    } catch {}
+    if (await gitPathExists(ctx, dir)) return dir;
   }
   return null;
 }
@@ -69,18 +76,15 @@ async function currentName(ctx: GitContext): Promise<string> {
 }
 
 // Rebase is checked first: a rebase that replays a merge also leaves MERGE_HEAD.
+// git am keeps its state in rebase-apply too; `applying` tells it apart.
 async function detectKind(ctx: GitContext): Promise<ConflictKind | null> {
-  if (await isApplyingMailbox(ctx)) return 'am';
-  if (await isRebasing(ctx)) return 'rebase';
+  if (await gitPathExists(ctx, 'rebase-apply/applying')) return 'am';
+  if (await rebaseDir(ctx)) return 'rebase';
   if (await ctx.resolveRef('MERGE_HEAD')) return 'merge';
   if (await ctx.resolveRef('CHERRY_PICK_HEAD')) return 'cherry-pick';
   if (await ctx.resolveRef('REVERT_HEAD')) return 'revert';
   return null;
 }
-
-// Merge finishes from the commit form and rebase from its banner; these have
-// no other way back once their last conflicted file is resolved.
-const PENDING_WITHOUT_FILES: readonly ConflictKind[] = ['cherry-pick', 'revert', 'am'];
 
 async function sides(
   ctx: GitContext,
@@ -138,12 +142,22 @@ async function isEditableText(ctx: GitContext, file: string): Promise<boolean> {
   }
 }
 
+async function indexMatchesHead(ctx: GitContext): Promise<boolean> {
+  return !(await ctx.ensureRepo().raw(['diff', '--cached', '--name-only', 'HEAD'])).trim();
+}
+
 export async function getConflictState(ctx: GitContext): Promise<ConflictState | null> {
   const stages = await unmergedStages(ctx);
   if (!stages.size) {
     const pending = await detectKind(ctx);
-    if (!pending || !PENDING_WITHOUT_FILES.includes(pending)) return null;
-    return { kind: pending, files: [], ...(await sides(ctx, pending)) };
+    if (!pending) return null;
+    const state: ConflictState = { kind: pending, files: [], ...(await sides(ctx, pending)) };
+    // A rebase also waits with nothing staged at an edit or break stop, where
+    // nothing is to be skipped.
+    if (pending !== 'merge' && pending !== 'rebase' && (await indexMatchesHead(ctx))) {
+      state.empty = true;
+    }
+    return state;
   }
   const files: ConflictFile[] = await Promise.all(
     [...stages].map(async ([file, has]) => ({
@@ -155,6 +169,20 @@ export async function getConflictState(ctx: GitContext): Promise<ConflictState |
   );
   const kind = (await detectKind(ctx)) ?? 'stash';
   return { kind, files, ...(await sides(ctx, kind)) };
+}
+
+// git reports a stopped stash apply or pull on stdout with no stderr, which
+// simple-git takes for success: the log entry would otherwise say so too.
+export async function noteConflicts<T>(ctx: GitContext, run: () => Promise<T>): Promise<T> {
+  const result = await run();
+  const state = await getConflictState(ctx).catch(() => null);
+  if (state?.files.length) {
+    markCurrent({
+      status: 'warning',
+      error: `Stopped on conflicts in ${state.files.length} file(s): ${state.files.map(f => f.path).join(', ')}`,
+    });
+  }
+  return result;
 }
 
 const START_MARKER = /^<{7}(?: |\r?$)/m;
@@ -202,10 +230,6 @@ export async function abortConflict(ctx: GitContext, kind: ConflictKind): Promis
   await git.raw([kind, '--abort']);
 }
 
-async function indexMatchesHead(ctx: GitContext): Promise<boolean> {
-  return !(await ctx.ensureRepo().raw(['diff', '--cached', '--name-only', 'HEAD'])).trim();
-}
-
 export async function concludeConflict(
   ctx: GitContext,
   kind: ConflictKind,
@@ -223,7 +247,13 @@ export async function concludeConflict(
     await git.raw(['commit', '--no-edit']);
     return { stashDropped: false, skipped: false };
   }
-  const skipped = await indexMatchesHead(ctx);
+  // An edit or break stop also has nothing staged, yet git drops nothing there;
+  // only a step stopped on a conflict (REBASE_HEAD, no amend) can be dropped.
+  const skipped =
+    (await indexMatchesHead(ctx)) &&
+    (kind !== 'rebase' ||
+      ((await ctx.resolveRef('REBASE_HEAD')) !== null &&
+        !(await gitPathExists(ctx, 'rebase-merge/amend'))));
   if (kind === 'rebase') {
     // git drops a step that became empty on its own.
     await continueRebase(ctx);

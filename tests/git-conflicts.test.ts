@@ -153,7 +153,7 @@ describe('abortConflict', () => {
     divergeOnFeature();
     await mergeGit.merge(git, 'feature');
     await conflictsGit.abortConflict(git, 'merge');
-    expect(await mergeGit.isMerging(git)).toBe(false);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
     expect(read('f.txt')).toBe('main\n');
   });
 });
@@ -214,7 +214,7 @@ describe('conflicts that are not editable text', () => {
     await conflictsGit.resolveWith(git, 'b.dat', 'theirs');
 
     expect(fs.readFileSync(path.join(repo, 'b.dat')).equals(bin(3))).toBe(true);
-    expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(await conflictsGit.getConflictState(git)).toMatchObject({ kind: 'merge', files: [] });
   });
 
   it('treats text that is not UTF-8 as a whole-file choice', async () => {
@@ -242,7 +242,7 @@ describe('conflicts that are not editable text', () => {
     await conflictsGit.resolveWith(git, 'f.txt', 'theirs');
 
     expect(fs.existsSync(path.join(repo, 'f.txt'))).toBe(false);
-    expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(await conflictsGit.getConflictState(git)).toMatchObject({ kind: 'merge', files: [] });
   });
 });
 
@@ -486,18 +486,67 @@ describe('an operation still waiting once every file is resolved', () => {
     });
   });
 
-  it('is left to the commit form for a merge', async () => {
+  it('stays visible for a merge, and concluding it commits', async () => {
     divergeOnFeature();
     await mergeGit.merge(git, 'feature');
     write('f.txt', 'resolved\n');
     sh('git add f.txt');
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'merge',
+      files: [],
+      ours: 'main',
+      theirs: 'feature',
+    });
+    await conflictsGit.concludeConflict(git, 'merge', []);
     expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(sh('git log -1 --format=%P').split(' ')).toHaveLength(2);
+  });
+
+  it('reports a rebase step resolved to match HEAD as skipped', async () => {
+    divergeOnFeature();
+    sh('git checkout -q feature');
+    await rebaseGit.rebase(git, 'main').catch(() => {});
+    sh('git checkout --ours f.txt && git add f.txt');
+    expect((await conflictsGit.concludeConflict(git, 'rebase', [])).skipped).toBe(true);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+  });
+
+  it('a rebase stopped to edit a commit is waiting, not empty', async () => {
+    sh('git commit -q --allow-empty -m extra');
+    sh('git -c sequence.editor="sed -i.bak s/^pick/edit/" rebase -q -i HEAD~1');
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'rebase',
+      files: [],
+      ours: expect.any(String),
+      theirs: expect.any(String),
+    });
+
+    expect((await conflictsGit.concludeConflict(git, 'rebase', [])).skipped).toBe(false);
+    expect(sh('git log -1 --format=%s')).toBe('extra');
+  });
+
+  it('stays visible for a rebase, and concluding it finishes the rebase', async () => {
+    divergeOnFeature();
+    sh('git checkout -q feature');
+    await rebaseGit.rebase(git, 'main').catch(() => {});
+    write('f.txt', 'resolved\n');
+    sh('git add f.txt');
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'rebase',
+      files: [],
+      ours: 'main',
+      theirs: 'feature',
+    });
+    await conflictsGit.concludeConflict(git, 'rebase', []);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(read('f.txt')).toBe('resolved\n');
   });
 
   it('skips a cherry-pick whose resolution matches HEAD instead of getting stuck', async () => {
     pickIntoConflict();
     sh('git checkout --ours f.txt && git add f.txt');
     const head = sh('git rev-parse HEAD');
+    expect(await conflictsGit.getConflictState(git)).toMatchObject({ files: [], empty: true });
 
     expect(await conflictsGit.concludeConflict(git, 'cherry-pick', ['f.txt'])).toEqual({
       stashDropped: false,
@@ -552,12 +601,30 @@ describe('git am that stops on a conflict', () => {
 
   it('is told apart from a rebase', async () => {
     amIntoConflict();
-    expect(await rebaseGit.isRebasing(git)).toBe(false);
     expect(await conflictsGit.getConflictState(git)).toMatchObject({
       kind: 'am',
       ours: 'main',
       theirs: 'patch',
     });
+  });
+
+  it('is empty when the patch did not apply, and concluding skips it', async () => {
+    amIntoConflict();
+    sh('git am --abort');
+    try {
+      const [patch] = fs.readdirSync(path.join(root, 'patches'));
+      sh(`git am -q "${path.join(root, 'patches', patch)}"`);
+    } catch {}
+    expect(await conflictsGit.getConflictState(git)).toEqual({
+      kind: 'am',
+      files: [],
+      ours: 'main',
+      theirs: 'patch',
+      empty: true,
+    });
+    expect((await conflictsGit.concludeConflict(git, 'am', [])).skipped).toBe(true);
+    expect(await conflictsGit.getConflictState(git)).toBeNull();
+    expect(read('f.txt')).toBe('main\n');
   });
 
   it('aborts through git am', async () => {

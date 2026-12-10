@@ -23,14 +23,10 @@ vi.mock('../../src/api/git-api', () => ({
     }),
     checkout: vi.fn().mockResolvedValue(null),
     checkoutForce: vi.fn().mockResolvedValue(null),
-    merge: vi.fn().mockResolvedValue({ conflicts: [] }),
-    isMerging: vi.fn().mockResolvedValue(false),
+    merge: vi.fn().mockResolvedValue(null),
     getConflictState: vi.fn().mockResolvedValue(null),
     getMergeMessage: vi.fn().mockResolvedValue(''),
     rebase: vi.fn().mockResolvedValue(null),
-    isRebasing: vi.fn().mockResolvedValue(false),
-    abortRebase: vi.fn().mockResolvedValue(null),
-    continueRebase: vi.fn().mockResolvedValue(null),
     applyPatch: vi.fn().mockResolvedValue(null),
     createBranch: vi.fn().mockResolvedValue(null),
     deleteBranch: vi.fn().mockResolvedValue(null),
@@ -131,16 +127,25 @@ describe('repo-store', () => {
 
   it('merge that stops on conflicts loads them and throws ConflictError', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictError } = await import('../../src/stores/repo-store');
-    vi.mocked(gitApi.merge).mockResolvedValueOnce({ conflicts: ['src/foo.ts'] });
+    const { ConflictError } = await import('../../src/lib/repo-errors');
+    vi.mocked(gitApi.merge).mockResolvedValueOnce(null);
     vi.mocked(gitApi.getConflictState).mockResolvedValueOnce(CONFLICT as any);
     await expect(useRepoStore.getState().merge('feature')).rejects.toBeInstanceOf(ConflictError);
     expect(useRepoStore.getState().conflict).toEqual(CONFLICT);
   });
 
+  it('an operation left waiting with no files is not reported as a conflict', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    const waiting = { kind: 'rebase', files: [], ours: 'main', theirs: 'feature' };
+    vi.mocked(gitApi.stashPop).mockResolvedValueOnce(null as any);
+    vi.mocked(gitApi.getConflictState).mockResolvedValueOnce(waiting as any);
+    await expect(useRepoStore.getState().stashPop(0)).resolves.not.toThrow();
+    expect(useRepoStore.getState().conflict).toEqual(waiting);
+  });
+
   it('a stash pop git reports as a success still surfaces its conflicts', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictError } = await import('../../src/stores/repo-store');
+    const { ConflictError } = await import('../../src/lib/repo-errors');
     const stashConflict = { ...CONFLICT, kind: 'stash', theirs: 'stash' };
     vi.mocked(gitApi.getConflictState).mockResolvedValueOnce(stashConflict as any);
     await expect(useRepoStore.getState().stashPop(0)).rejects.toBeInstanceOf(ConflictError);
@@ -149,7 +154,7 @@ describe('repo-store', () => {
 
   it('a pull that stops on a merge conflict throws ConflictError, not its summary', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictError } = await import('../../src/stores/repo-store');
+    const { ConflictError } = await import('../../src/lib/repo-errors');
     vi.mocked(gitApi.pull).mockResolvedValueOnce('Already up to date');
     vi.mocked(gitApi.getConflictState).mockResolvedValueOnce(CONFLICT as any);
     await expect(useRepoStore.getState().pull()).rejects.toBeInstanceOf(ConflictError);
@@ -157,7 +162,7 @@ describe('repo-store', () => {
 
   it('a failed pull that left conflicts throws ConflictError instead of the git error', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictError } = await import('../../src/stores/repo-store');
+    const { ConflictError } = await import('../../src/lib/repo-errors');
     vi.mocked(gitApi.pull).mockRejectedValueOnce(new Error('could not apply abc123'));
     vi.mocked(gitApi.getConflictState).mockResolvedValueOnce({
       ...CONFLICT,
@@ -187,7 +192,7 @@ describe('repo-store', () => {
 
   it('a pull on diverged branches asks how to combine them instead of failing', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { DivergentPullError } = await import('../../src/stores/repo-store');
+    const { DivergentPullError } = await import('../../src/lib/repo-errors');
     vi.mocked(gitApi.pull).mockRejectedValueOnce(
       new Error('fatal: Need to specify how to reconcile divergent branches.'),
     );
@@ -206,7 +211,7 @@ describe('repo-store', () => {
 
   it('stageFiles keeps files with conflict markers out and reports them', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictMarkersError } = await import('../../src/stores/repo-store');
+    const { ConflictMarkersError } = await import('../../src/lib/repo-errors');
     useRepoStore.setState({ conflict: CONFLICT as any });
     vi.mocked(gitApi.filesWithConflictMarkers).mockResolvedValueOnce(['src/foo.ts']);
 
@@ -232,7 +237,7 @@ describe('repo-store', () => {
 
   it('withStashedChanges keeps the changes parked while the operation is stopped on conflicts', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { ConflictError } = await import('../../src/stores/repo-store');
+    const { ConflictError } = await import('../../src/lib/repo-errors');
     vi.mocked(gitApi.getStashTop).mockResolvedValueOnce(null).mockResolvedValueOnce('parked1');
     const op = vi.fn().mockRejectedValue(new ConflictError());
 
@@ -281,41 +286,13 @@ describe('repo-store', () => {
     expect(useRepoStore.getState().conflict).toBeNull();
   });
 
-  it('loadStatus reflects an in-progress rebase via isRebasing', async () => {
+  it('loadStatus keeps the operation the repository reports, files or not', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    (gitApi.isRebasing as any).mockResolvedValueOnce(true);
+    const pending = { kind: 'rebase', files: [], ours: 'main', theirs: 'feature' };
+    (gitApi.getConflictState as any).mockResolvedValueOnce(pending);
     useRepoStore.setState({ repoPath: '/tmp/test-repo' } as any);
     await useRepoStore.getState().loadStatus();
-    expect(useRepoStore.getState().rebasing).toBe(true);
-  });
-
-  it('loadStatus defaults rebasing to false when isRebasing throws', async () => {
-    const { gitApi } = await import('../../src/api/git-api');
-    (gitApi.isRebasing as any).mockRejectedValueOnce(new Error('old main process'));
-    useRepoStore.setState({ repoPath: '/tmp/test-repo', rebasing: true } as any);
-    await useRepoStore.getState().loadStatus();
-    expect(useRepoStore.getState().rebasing).toBe(false);
-  });
-
-  it('abortRebase calls gitApi.abortRebase', async () => {
-    const { gitApi } = await import('../../src/api/git-api');
-    useRepoStore.setState({ repoPath: '/tmp/test-repo' } as any);
-    await useRepoStore.getState().abortRebase();
-    expect(gitApi.abortRebase).toHaveBeenCalled();
-  });
-
-  it('continueRebase calls gitApi.continueRebase', async () => {
-    const { gitApi } = await import('../../src/api/git-api');
-    useRepoStore.setState({ repoPath: '/tmp/test-repo' } as any);
-    await useRepoStore.getState().continueRebase();
-    expect(gitApi.continueRebase).toHaveBeenCalled();
-  });
-
-  it('continueRebase propagates errors (unresolved conflicts)', async () => {
-    const { gitApi } = await import('../../src/api/git-api');
-    useRepoStore.setState({ repoPath: '/tmp/test-repo' } as any);
-    (gitApi.continueRebase as any).mockRejectedValueOnce(new Error('needs merge / unmerged files'));
-    await expect(useRepoStore.getState().continueRebase()).rejects.toThrow(/unmerged/);
+    expect(useRepoStore.getState().conflict).toEqual(pending);
   });
 
   it('recentRepos is capped at 10 entries', async () => {
@@ -421,7 +398,7 @@ describe('repo-store', () => {
 
   it('checkout sets checkoutConflict and throws when local changes block it', async () => {
     const { gitApi } = await import('../../src/api/git-api');
-    const { CheckoutConflictError } = await import('../../src/stores/repo-store');
+    const { CheckoutConflictError } = await import('../../src/lib/repo-errors');
     useRepoStore.setState({ repoPath: '/tmp/test-repo', branches: [] } as any);
     (gitApi.checkout as any).mockRejectedValueOnce(
       new Error('Your local changes to the following files would be overwritten by checkout: a.ts'),
@@ -621,7 +598,6 @@ describe('repo-store race conditions', () => {
       currentBranch: '',
       status: { staged: [], unstaged: [] },
       conflict: null,
-      merging: false,
       checkoutConflict: null,
       hasMoreCommits: false,
       loadingMoreCommits: false,
@@ -702,7 +678,6 @@ describe('repo-store state consistency', () => {
       branches: [],
       currentBranch: '',
       conflict: null,
-      merging: false,
       checkoutConflict: null,
       busyCount: 0,
     } as any);

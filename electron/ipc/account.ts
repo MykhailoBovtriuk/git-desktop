@@ -1,4 +1,4 @@
-import { ipcMain, shell } from 'electron';
+import { shell } from 'electron';
 import type {
   AccountsSnapshot,
   AuthSource,
@@ -11,7 +11,7 @@ import type {
 } from '../../src/types';
 import { assertCredentialField, assertHost, assertRepoPath, assertString } from '../ipc-validators';
 import { isRejected } from '../auth/http';
-import { QUIET, wrap, wrapLoggedFor, sendToRenderer, type WindowOptions } from './wrap';
+import { handle, QUIET, wrap, wrapLoggedFor, sendToRenderer, type WindowOptions } from './wrap';
 import { beginSignIn, cancelSignIn, completeSignIn, pendingTarget } from '../auth/oauth-flow';
 import { logEvent, logged, logIdOf, markCurrent } from '../log/git-logger';
 import { errorMessage, errorWithCause } from '../../src/lib/error-message';
@@ -180,7 +180,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     sendToRenderer(options, 'account:changed');
   };
 
-  ipcMain.handle('account:list', () =>
+  handle('account:list', () =>
     wrapLoggedFor(
       'accounts-load',
       null,
@@ -200,7 +200,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('account:providers', (_e, host: unknown) =>
+  handle('account:providers', (_e, host: unknown) =>
     wrap(async (): Promise<ProvidersForHost> => {
       const known = typeof host === 'string' && host ? host : null;
       return {
@@ -211,7 +211,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     }),
   );
 
-  ipcMain.handle('account:auth-source', (_e, host: unknown, protocol: unknown, repoPath: unknown) =>
+  handle('account:auth-source', (_e, host: unknown, protocol: unknown, repoPath: unknown) =>
     wrapLoggedFor(
       'credential-store',
       repoPath,
@@ -231,7 +231,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('account:identity', (_e, repoPath: unknown) =>
+  handle('account:identity', (_e, repoPath: unknown) =>
     wrapLoggedFor(
       'account-profile',
       repoPath,
@@ -244,7 +244,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle(
+  handle(
     'account:sign-in',
     (
       _e,
@@ -270,7 +270,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
       }),
   );
 
-  ipcMain.handle(
+  handle(
     'account:sign-in-token',
     (_e, providerId: unknown, host: unknown, token: unknown, repoPath: unknown) =>
       wrapLoggedFor('sign-in-token', repoPath, signInDetail(providerId, host), async () => {
@@ -289,33 +289,31 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
       }),
   );
 
-  ipcMain.handle(
-    'account:probe-server',
-    (_e, providerId: unknown, host: unknown, repoPath: unknown) =>
-      wrapLoggedFor(
-        'probe-server',
-        repoPath,
-        signInDetail(providerId, host),
-        async (): Promise<ServerProbe> => {
-          const provider = requireProvider(providerId);
-          assertHost(host);
-          const answer = provider.probe ? await provider.probe(host) : 'ok';
-          if (answer !== 'ok') {
-            markCurrent({
-              status: 'warning',
-              error:
-                answer === 'unreachable'
-                  ? `Could not reach ${host}`
-                  : `${host} does not look like ${provider.displayName}`,
-            });
-          }
-          return answer;
-        },
-        QUIET,
-      ),
+  handle('account:probe-server', (_e, providerId: unknown, host: unknown, repoPath: unknown) =>
+    wrapLoggedFor(
+      'probe-server',
+      repoPath,
+      signInDetail(providerId, host),
+      async (): Promise<ServerProbe> => {
+        const provider = requireProvider(providerId);
+        assertHost(host);
+        const answer = provider.probe ? await provider.probe(host) : 'ok';
+        if (answer !== 'ok') {
+          markCurrent({
+            status: 'warning',
+            error:
+              answer === 'unreachable'
+                ? `Could not reach ${host}`
+                : `${host} does not look like ${provider.displayName}`,
+          });
+        }
+        return answer;
+      },
+      QUIET,
+    ),
   );
 
-  ipcMain.handle('account:test', (_e, repoPath: unknown) =>
+  handle('account:test', (_e, repoPath: unknown) =>
     wrapLoggedFor(
       'auth-test',
       repoPath,
@@ -328,7 +326,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('account:open-token-help', (_e, providerId: unknown, host: unknown) =>
+  handle('account:open-token-help', (_e, providerId: unknown, host: unknown) =>
     wrapLoggedFor(
       'sign-in-browser',
       null,
@@ -345,7 +343,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('account:open-org-access', (_e, repoPath: unknown) =>
+  handle('account:open-org-access', (_e, repoPath: unknown) =>
     wrapLoggedFor(
       'sign-in-browser',
       repoPath,
@@ -361,7 +359,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     ),
   );
 
-  ipcMain.handle('account:cancel-sign-in', () => {
+  handle('account:cancel-sign-in', () => {
     const target = pendingTarget();
     const detail = target ? signInDetail(target.providerId, target.host) : undefined;
     return wrapLoggedFor(
@@ -385,7 +383,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     );
   });
 
-  ipcMain.handle('account:forget-system-credential', (_e, host: unknown, repoPath: unknown) =>
+  handle('account:forget-system-credential', (_e, host: unknown, repoPath: unknown) =>
     wrapLoggedFor('credential-forget', repoPath, host, async () => {
       assertHost(host);
       const forgotten = await forgetStoredCredential(host);
@@ -394,7 +392,7 @@ export function registerAccountHandlers(options: WindowOptions = {}) {
     }),
   );
 
-  ipcMain.handle('account:sign-out', (_e, repoPath: unknown) =>
+  handle('account:sign-out', (_e, repoPath: unknown) =>
     wrapLoggedFor('sign-out', repoPath, undefined, async () => {
       assertRepoPath(repoPath);
       await releaseRepo(repoPath, { revokeToken: true, notify: true });

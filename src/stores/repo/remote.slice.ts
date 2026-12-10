@@ -2,13 +2,7 @@ import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
 import { settleConflicts } from './conflict.slice';
 import { classifyGitError } from '../../lib/git-error-mapper';
-
-export class DivergentPullError extends Error {
-  constructor() {
-    super('Pull needs a merge or rebase choice');
-    this.name = 'DivergentPullError';
-  }
-}
+import { DivergentPullError } from '../../lib/repo-errors';
 
 type RemoteSlice = Pick<
   RepoState,

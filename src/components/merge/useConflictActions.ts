@@ -17,6 +17,9 @@ export function concludedToast(
 ): Omit<Toast, 'id'> {
   const k = `kinds.${conflict.kind}`;
   const names = { ours: conflict.ours, theirs: conflict.theirs };
+  if (result.skipped && conflict.empty) {
+    return { variant: 'info', title: t('stepSkipped'), message: t('stepSkippedMessage', names) };
+  }
   if (result.skipped) {
     return { variant: 'info', title: t('skipped'), message: t('skippedMessage', names) };
   }
@@ -28,11 +31,9 @@ export function concludedToast(
 }
 
 export function useConflictBannerShown() {
-  const { rebasing, conflict } = useRepoStore(
-    useShallow(s => ({ rebasing: s.rebasing, conflict: s.conflict })),
-  );
+  const conflict = useRepoStore(s => s.conflict);
   const deferredConflict = useUiStore(s => s.deferredConflict);
-  if (rebasing || !conflict) return rebasing;
+  if (!conflict) return false;
   return conflict.files.length === 0 || deferredConflict === conflictKey(conflict);
 }
 
@@ -42,12 +43,8 @@ export function useConflictActions(conflict: ConflictState | null) {
     useShallow(s => ({ abortConflict: s.abortConflict, concludeConflict: s.concludeConflict })),
   );
   const runGitAction = useGitAction();
-  const { setActiveView, setActiveMergeFile, addToast } = useUiStore(
-    useShallow(s => ({
-      setActiveView: s.setActiveView,
-      setActiveMergeFile: s.setActiveMergeFile,
-      addToast: s.addToast,
-    })),
+  const { openMergeEditor, addToast } = useUiStore(
+    useShallow(s => ({ openMergeEditor: s.openMergeEditor, addToast: s.addToast })),
   );
 
   const abort = async () => {
@@ -67,8 +64,7 @@ export function useConflictActions(conflict: ConflictState | null) {
 
   const resolve = () => {
     if (!conflict?.files.length) return;
-    setActiveMergeFile(conflict.files[0].path);
-    setActiveView('merge-editor');
+    openMergeEditor(conflict.files[0].path);
   };
 
   const finish = async () => {

@@ -7,15 +7,12 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  ConflictError: class ConflictError extends Error {},
-  ConflictMarkersError: class ConflictMarkersError extends Error {},
-  DivergentPullError: class DivergentPullError extends Error {},
 }));
 
 import { CheckoutConflictModal } from '../../../src/components/checkout/CheckoutConflictModal';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const repoState = {
   checkoutConflict: { branch: 'feature' },
@@ -28,7 +25,7 @@ const repoState = {
 beforeEach(() => {
   vi.clearAllMocks();
   useUiStore.setState({ toasts: [] });
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+  serveState(useRepoStore, repoState);
 });
 
 describe('CheckoutConflictModal double-submit protection', () => {

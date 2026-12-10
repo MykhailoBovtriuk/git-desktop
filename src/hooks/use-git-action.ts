@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../stores/ui-store';
 import { useAccountStore } from '../stores/account-store';
 import { requestOrgAccess, showInLogs } from '../stores/error-toast';
+import { useRepoStore } from '../stores/repo-store';
 import {
   CheckoutConflictError,
   ConflictError,
   ConflictMarkersError,
   DivergentPullError,
-  useRepoStore,
-} from '../stores/repo-store';
+} from '../lib/repo-errors';
 import { selectSignInHost } from '../stores/repo/selectors';
 import { classifyGitError, type GitErrorAction } from '../lib/git-error-mapper';
 import { errorLogId, errorMessage } from '../lib/error-message';
@@ -26,8 +26,7 @@ interface GitActionOptions<T> {
 export function useGitAction() {
   const { t } = useTranslation('footer');
   const addToast = useUiStore(s => s.addToast);
-  const setActiveView = useUiStore(s => s.setActiveView);
-  const setActiveMergeFile = useUiStore(s => s.setActiveMergeFile);
+  const openMergeEditor = useUiStore(s => s.openMergeEditor);
   const openSignIn = useAccountStore(s => s.openSignIn);
   const authSource = useAccountStore(s => s.authSource);
   const signInHost = useRepoStore(selectSignInHost);
@@ -68,10 +67,7 @@ export function useGitAction() {
     if (action === 'resolveConflicts' && firstConflicted) {
       return {
         label: t('resolve'),
-        onClick: () => {
-          setActiveMergeFile(firstConflicted);
-          setActiveView('merge-editor');
-        },
+        onClick: () => openMergeEditor(firstConflicted),
       };
     }
     if (action === 'requestOrgAccess') {
@@ -108,10 +104,7 @@ export function useGitAction() {
           message: t('markersLeft', { count: err.files.length, file: err.files[0] }),
           action: {
             label: t('resolve'),
-            onClick: () => {
-              setActiveMergeFile(err.files[0]);
-              setActiveView('merge-editor');
-            },
+            onClick: () => openMergeEditor(err.files[0]),
           },
         });
         return false;

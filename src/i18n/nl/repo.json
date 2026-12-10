@@ -13,6 +13,5 @@
   "removeTitle": "Repository uit de lijst verwijderen?",
   "removeMessage": "\"{{name}}\" wordt uit de lijst verwijderd en het logboek ervan gewist. De map op schijf blijft onaangeroerd.",
   "reopenFailed": "Kon {{name}} niet opnieuw openen",
-  "rebasingBranch": "{{branch}} (rebasen)",
-  "rebaseInProgress": "rebase bezig"
+  "rebasingBranch": "{{branch}} (rebasen)"
 }

@@ -22,7 +22,7 @@ export function CommitForm() {
     useShallow(s => ({
       commit: s.commit,
       status: s.status,
-      merging: s.merging,
+      merging: s.conflict?.kind === 'merge',
       hasIdentity: s.hasIdentity,
     })),
   );

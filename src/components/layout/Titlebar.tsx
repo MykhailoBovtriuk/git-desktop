@@ -14,10 +14,9 @@ import { basenameFromPath } from '../../lib/basename';
 
 export function Titlebar() {
   const { t } = useTranslation('repo');
-  const { currentBranch, rebasing, repoPath, conflict, refresh, lastRefreshError } = useRepoStore(
+  const { currentBranch, repoPath, conflict, refresh, lastRefreshError } = useRepoStore(
     useShallow(s => ({
       currentBranch: s.currentBranch,
-      rebasing: s.rebasing,
       repoPath: s.repoPath,
       conflict: s.conflict,
       refresh: s.refresh,
@@ -26,11 +25,10 @@ export function Titlebar() {
   );
   // simple-git cuts git's "(no branch, rebasing dev)" at the first space;
   // the rebase itself knows which branch it is replaying.
-  const branchLabel = rebasing
-    ? conflict?.kind === 'rebase'
+  const branchLabel =
+    conflict?.kind === 'rebase'
       ? t('rebasingBranch', { branch: conflict.theirs })
-      : t('rebaseInProgress')
-    : currentBranch || t('noBranch');
+      : currentBranch || t('noBranch');
   const [branchOpen, setBranchOpen] = useState(false);
   const [repoOpen, setRepoOpen] = useState(false);
   const [refreshing, track] = useBusy();

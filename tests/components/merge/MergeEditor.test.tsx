@@ -24,6 +24,7 @@ import { MergeEditor } from '../../../src/components/merge/MergeEditor';
 import { useUiStore } from '../../../src/stores/ui-store';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { gitApi } from '../../../src/api/git-api';
+import { serveState } from '../../helpers/store';
 
 const repoState = {
   conflict: {
@@ -47,8 +48,8 @@ const uiState = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(uiState)) as any);
+  serveState(useRepoStore, repoState);
+  serveState(useUiStore, uiState);
   (useUiStore as unknown as { getState: () => unknown }).getState = () => uiState;
   (useRepoStore as unknown as { getState: () => unknown }).getState = () => repoState;
 });

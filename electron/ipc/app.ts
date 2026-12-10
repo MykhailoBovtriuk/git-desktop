@@ -1,5 +1,5 @@
-import { app, ipcMain, shell } from 'electron';
-import { wrap, wrapLoggedFor, type WindowOptions, QUIET } from './wrap';
+import { app, shell } from 'electron';
+import { handle, wrap, wrapLoggedFor, type WindowOptions, QUIET } from './wrap';
 import { assertString } from '../ipc-validators';
 
 /**
@@ -30,9 +30,9 @@ export function isAllowedExternalUrl(raw: string): boolean {
 }
 
 export function registerAppHandlers(options: WindowOptions = {}) {
-  ipcMain.handle('app:get-version', () => ({ data: app.getVersion() }));
+  handle('app:get-version', () => ({ data: app.getVersion() }));
 
-  ipcMain.handle('shell:open-external', (_e, url: string) =>
+  handle('shell:open-external', (_e, url: unknown) =>
     wrapLoggedFor(
       'ui-action',
       null,
@@ -50,9 +50,9 @@ export function registerAppHandlers(options: WindowOptions = {}) {
 
   // Windows/Linux draw the window controls with colours fixed at creation, so a
   // theme switch pushes new ones to the overlay.
-  ipcMain.handle('window:set-titlebar-overlay', (_e, color: string, symbolColor: string) =>
+  handle('window:set-titlebar-overlay', (_e, color: unknown, symbolColor: unknown) =>
     wrap(async () => {
-      if (process.platform === 'darwin') return null;
+      if (process.platform === 'darwin') return;
       assertString(color, 'color');
       assertString(symbolColor, 'symbolColor');
       const hex = /^#[0-9a-f]{6}$/i;

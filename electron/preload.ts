@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { ElectronAPI, LogEntry, UpdateProgress } from '../src/types';
+import type { IpcChannel } from '../src/ipc-contract';
 
-const ALLOWED_CHANNELS = new Set<string>([
+const ALLOWED_CHANNELS: ReadonlySet<string> = new Set<IpcChannel>([
   'git:open-repo',
   'git:open-dialog',
   'git:get-log',
@@ -23,9 +24,6 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:checkout-force',
   'git:merge',
   'git:rebase',
-  'git:is-rebasing',
-  'git:abort-rebase',
-  'git:continue-rebase',
   'git:apply-patch',
   'git:delete-branch',
   'git:delete-remote-branch',
@@ -35,7 +33,6 @@ const ALLOWED_CHANNELS = new Set<string>([
   'git:get-staged-diff',
   'git:get-conflict-state',
   'git:abort-conflict',
-  'git:is-merging',
   'git:conclude-conflict',
   'git:get-merge-message',
   'git:mark-resolved',

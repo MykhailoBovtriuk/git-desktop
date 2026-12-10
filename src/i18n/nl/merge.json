@@ -22,8 +22,9 @@
   "blockEdit": "Het resultaat van dit blok bewerken",
   "addLine": "Deze regel achteraan het resultaat toevoegen",
   "removeLine": "Deze regel uit het resultaat halen",
-  "keptBoth_one": "Eén blok houdt beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade. Controleer het resultaat voordat het wordt gecommit.",
-  "keptBoth_other": "{{count}} blokken houden beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade. Controleer het resultaat voordat het wordt gecommit.",
+  "keptBothTitle": "Controleer het resultaat voordat het wordt gecommit",
+  "keptBoth_one": "Eén blok houdt beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade.",
+  "keptBoth_other": "{{count}} blokken houden beide kanten precies zoals ze zijn. Zo samengevoegde regels breken vaak code, bijvoorbeeld een functie zonder sluitende accolade.",
   "saveAnyway": "Toch opslaan",
   "remainingConflicts_one": "· nog {{count}} conflict",
   "remainingConflicts_other": "· nog {{count}} conflicten",
@@ -66,7 +67,8 @@
       "ours": "UPSTREAM ({{name}})",
       "theirs": "JOUW COMMIT ({{name}})",
       "autoConclude": "Automatisch voortzetten",
-      "autoConcludeHint": "Zet de rebase automatisch voort zodra alle conflicten zijn opgelost"
+      "autoConcludeHint": "Zet de rebase automatisch voort zodra alle conflicten zijn opgelost",
+      "paused": "Rebase gepauzeerd. Ga verder wanneer je klaar bent."
     },
     "cherry-pick": {
       "title": "Cherry-pickconflict",
@@ -80,7 +82,8 @@
       "ours": "HUIDIG ({{name}})",
       "theirs": "GECHERRY-PICKT ({{name}})",
       "autoConclude": "Automatisch committen",
-      "autoConcludeHint": "Maak de commit automatisch zodra alle conflicten zijn opgelost"
+      "autoConcludeHint": "Maak de commit automatisch zodra alle conflicten zijn opgelost",
+      "empty": "De gekozen commit verandert hier niets. Sla hem over of breek af."
     },
     "revert": {
       "title": "Revertconflict",
@@ -94,7 +97,8 @@
       "ours": "HUIDIG ({{name}})",
       "theirs": "TERUGGEDRAAID ({{name}})",
       "autoConclude": "Automatisch committen",
-      "autoConcludeHint": "Maak de commit automatisch zodra alle conflicten zijn opgelost"
+      "autoConcludeHint": "Maak de commit automatisch zodra alle conflicten zijn opgelost",
+      "empty": "Terugdraaien verandert hier niets. Sla het over of breek af."
     },
     "am": {
       "title": "Patchconflict",
@@ -108,7 +112,8 @@
       "ours": "HUIDIGE ({{name}})",
       "theirs": "PATCH",
       "autoConclude": "Automatisch doorgaan",
-      "autoConcludeHint": "Ga automatisch verder met git am als alle conflicten zijn opgelost"
+      "autoConcludeHint": "Ga automatisch verder met git am als alle conflicten zijn opgelost",
+      "empty": "De patch is niet toegepast of er is niets van over. Pas hem met de hand toe en stage het resultaat om verder te gaan, sla hem over of breek af."
     },
     "stash": {
       "title": "Stashconflict",
@@ -125,5 +130,8 @@
   "allResolved": "Alle conflicten zijn opgelost. Ga verder om af te ronden.",
   "continue": "Doorgaan",
   "skipped": "Niets om te committen",
-  "skippedMessage": "Het resultaat is gelijk aan {{ours}}, dus deze stap maakte geen commit en is overgeslagen."
+  "skippedMessage": "Het resultaat is gelijk aan {{ours}}, dus deze stap maakte geen commit en is overgeslagen.",
+  "skip": "Overslaan",
+  "stepSkipped": "Stap overgeslagen",
+  "stepSkippedMessage": "{{ours}} is ongewijzigd."
 }

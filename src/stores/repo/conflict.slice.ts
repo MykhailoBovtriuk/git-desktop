@@ -1,12 +1,6 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
-
-export class ConflictError extends Error {
-  constructor() {
-    super('Stopped on conflicts');
-    this.name = 'ConflictError';
-  }
-}
+import { ConflictError } from '../../lib/repo-errors';
 
 /**
  * Runs an operation that can stop on conflicts. git does not report that
@@ -26,15 +20,8 @@ export async function settleConflicts<T>(get: () => RepoState, fn: () => Promise
     throw err;
   }
   await get().refresh();
-  if (get().conflict) throw new ConflictError();
+  if (get().conflict?.files.length) throw new ConflictError();
   return result;
-}
-
-export class ConflictMarkersError extends Error {
-  constructor(readonly files: string[]) {
-    super(`Conflict markers left in ${files.join(', ')}`);
-    this.name = 'ConflictMarkersError';
-  }
 }
 
 type ConflictSlice = Pick<

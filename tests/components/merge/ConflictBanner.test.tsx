@@ -8,17 +8,13 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../src/stores/repo-store', () => ({
   useRepoStore: vi.fn(),
-  // useGitAction imports these; real classes keep its instanceof checks working.
-  CheckoutConflictError: class CheckoutConflictError extends Error {},
-  ConflictError: class ConflictError extends Error {},
-  ConflictMarkersError: class ConflictMarkersError extends Error {},
-  DivergentPullError: class DivergentPullError extends Error {},
 }));
 
 import { ConflictBanner } from '../../../src/components/merge/ConflictBanner';
 import { MergeConflictModal } from '../../../src/components/merge/MergeConflictModal';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
+import { serveState } from '../../helpers/store';
 
 const file = (path: string) => ({ path, hasOurs: true, hasTheirs: true, binary: false });
 const mergeConflict: ConflictState = {
@@ -29,12 +25,9 @@ const mergeConflict: ConflictState = {
 };
 
 const repoState = {
-  rebasing: false,
   conflict: null as ConflictState | null,
   abortConflict: vi.fn().mockResolvedValue(undefined),
   concludeConflict: vi.fn().mockResolvedValue({ stashDropped: false, skipped: false }),
-  abortRebase: vi.fn().mockResolvedValue(undefined),
-  continueRebase: vi.fn().mockResolvedValue(undefined),
 };
 
 const Both = () => (
@@ -46,9 +39,8 @@ const Both = () => (
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repoState.rebasing = false;
   repoState.conflict = mergeConflict;
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repoState)) as any);
+  serveState(useRepoStore, repoState);
   useUiStore.setState({
     activeView: 'changes',
     deferredConflict: null,
@@ -147,30 +139,53 @@ describe('an operation waiting with every file resolved', () => {
     });
     expect(useUiStore.getState().toasts[0]?.title).toBe('skipped');
   });
+
+  it('offers Skip, not Continue, for a step with nothing to apply', async () => {
+    repoState.conflict = { kind: 'am', files: [], ours: 'main', theirs: 'patch', empty: true };
+    repoState.concludeConflict.mockResolvedValueOnce({ stashDropped: false, skipped: true });
+    render(<ConflictBanner />);
+    expect(screen.getByRole('status')).toHaveTextContent('merge:kinds.am.empty');
+    expect(screen.queryByText('merge:continue')).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByText('merge:skip'));
+    });
+    expect(repoState.concludeConflict).toHaveBeenCalledWith('am', []);
+    expect(useUiStore.getState().toasts[0]?.title).toBe('stepSkipped');
+  });
 });
 
-describe('rebase between conflicts', () => {
-  beforeEach(() => {
-    repoState.rebasing = true;
+describe('a rebase or merge waiting with every file resolved', () => {
+  it('renders nothing with no operation in progress', () => {
     repoState.conflict = null;
-  });
-
-  it('renders nothing with neither a rebase nor a put-off conflict', () => {
-    repoState.rebasing = false;
     const { container } = render(<ConflictBanner />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('offers to continue once the conflicts are gone', () => {
+  it.each(['rebase', 'merge'] as const)(
+    'continues a %s through the shared conclude',
+    async kind => {
+      repoState.conflict = { kind, files: [], ours: 'main', theirs: 'feature' };
+      render(<ConflictBanner />);
+      expect(screen.getByRole('status')).toHaveTextContent(`merge:kinds.${kind}.title`);
+      await act(async () => {
+        fireEvent.click(screen.getByText('merge:continue'));
+      });
+      expect(repoState.concludeConflict).toHaveBeenCalledWith(kind, []);
+    },
+  );
+
+  it('says a waiting rebase is paused, not that conflicts are resolved', () => {
+    repoState.conflict = { kind: 'rebase', files: [], ours: 'main', theirs: 'feature' };
     render(<ConflictBanner />);
-    expect(screen.getByText('rebasing')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('continueRebase'));
-    expect(repoState.continueRebase).toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('merge:kinds.rebase.paused');
   });
 
-  it('aborts the rebase', () => {
+  it('aborts a rebase through the shared abort', async () => {
+    repoState.conflict = { kind: 'rebase', files: [], ours: 'main', theirs: 'feature' };
     render(<ConflictBanner />);
-    fireEvent.click(screen.getByText('abortRebase'));
-    expect(repoState.abortRebase).toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByText('merge:kinds.rebase.abort'));
+    });
+    expect(repoState.abortConflict).toHaveBeenCalledWith('rebase');
   });
 });

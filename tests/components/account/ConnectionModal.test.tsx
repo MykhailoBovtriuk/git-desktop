@@ -6,6 +6,7 @@ import { useAccountStore } from '../../../src/stores/account-store';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
 import type { AuthSource, ProviderAccount, RemoteProtocol } from '../../../src/types';
+import { serveState } from '../../helpers/store';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -67,11 +68,11 @@ function setup({
     runTest: vi.fn().mockResolvedValue(undefined),
     clearTest: vi.fn(),
   };
-  vi.mocked(useUiStore).mockImplementation(((sel: any) => sel(ui)) as any);
+  serveState(useUiStore, ui);
   (useUiStore as unknown as { getState: () => unknown }).getState = () => ui;
-  vi.mocked(useRepoStore).mockImplementation(((sel: any) => sel(repo)) as any);
+  serveState(useRepoStore, repo);
   (useRepoStore as unknown as { getState: () => unknown }).getState = () => repo;
-  vi.mocked(useAccountStore).mockImplementation(((sel: any) => sel(account)) as any);
+  serveState(useAccountStore, account);
   return { ui, repo, account };
 }
 

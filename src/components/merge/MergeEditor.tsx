@@ -40,7 +40,7 @@ export function MergeEditor() {
           />
           <MergeBody
             segs={m.segs}
-            setChoice={m.setChoice}
+            setPreset={m.setPreset}
             toggleLine={m.toggleLine}
             dropSide={m.dropSide}
             setCustom={m.setCustom}

@@ -68,13 +68,6 @@ describe('registered IPC channels', () => {
     expect(String(result?.error ?? '')).not.toMatch(/Invalid argument/);
   });
 
-  it('registers the rebase lifecycle channels', () => {
-    const channels = registered();
-    expect(channels).toContain('git:is-rebasing');
-    expect(channels).toContain('git:abort-rebase');
-    expect(channels).toContain('git:continue-rebase');
-  });
-
   it('main-process handlers, preload allowlist and renderer api stay in sync', () => {
     const channels = registered();
     expect(channels.length).toBeGreaterThan(0);

@@ -67,7 +67,7 @@ describe('logging at the IPC boundary', () => {
     listen();
 
     const result = await call('git:merge', 'other');
-    expect(result).toEqual({ data: { conflicts: ['f.txt'] } });
+    expect(result).toEqual({ data: null });
     const done = seen[seen.length - 1];
     expect(done.op).toBe('merge');
     expect(done.status).toBe('warning');

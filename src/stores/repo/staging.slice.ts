@@ -1,6 +1,6 @@
 import { gitApi } from '../../api/git-api';
 import type { RepoState, RepoSlice } from './types';
-import { ConflictMarkersError } from './conflict.slice';
+import { ConflictMarkersError } from '../../lib/repo-errors';
 
 type StagingSlice = Pick<
   RepoState,

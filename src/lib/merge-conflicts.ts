@@ -1,5 +1,6 @@
-export type Choice = 'ours' | 'theirs' | 'both' | 'bothTheirsFirst' | 'lines' | 'custom' | null;
 export type Side = 'ours' | 'theirs';
+/** A whole-block choice; any other result is a list of picked lines or typed text. */
+export type Preset = 'ours' | 'theirs' | 'both' | 'bothTheirsFirst';
 export interface LinePick {
   side: Side;
   line: number;
@@ -11,11 +12,10 @@ export type Segment =
       type: 'conflict';
       ours: string[];
       theirs: string[];
-      choice: Choice;
-      /** For 'lines': the picked lines, in the order they were clicked. */
-      picks?: LinePick[];
-      /** For 'custom': the result as the user typed it. */
-      custom?: string[];
+      /** The result as lines taken from either side, in order; null while unresolved. */
+      picks: LinePick[] | null;
+      /** The result as the user typed it; replaces picks while set. */
+      custom: string[] | null;
       startMarker: string;
       midMarker: string;
       endMarker: string;
@@ -30,71 +30,75 @@ const END = /^>{7}( .*)?\r?$/;
 
 export type ConflictSegment = Extract<Segment, { type: 'conflict' }>;
 
+/** For showing: a CRLF file's lines keep their \r. */
+export const displayLine = (line: string) => line.replace(/\r$/, '');
+
+export const isResolved = (s: ConflictSegment) => s.picks !== null || s.custom !== null;
+
 export function blockResult(s: ConflictSegment): string[] | null {
-  switch (s.choice) {
-    case 'ours':
-      return s.ours;
-    case 'theirs':
-      return s.theirs;
-    case 'both':
-      return [...s.ours, ...s.theirs];
-    case 'bothTheirsFirst':
-      return [...s.theirs, ...s.ours];
-    case 'lines':
-      return (s.picks ?? []).map(p => s[p.side][p.line]);
-    case 'custom':
-      return s.custom ?? [];
-    default:
-      return null;
-  }
+  return s.custom ?? s.picks?.map(p => s[p.side][p.line]) ?? null;
 }
 
 const sideLines = (s: ConflictSegment, side: Side): LinePick[] =>
   s[side].map((_, line) => ({ side, line }));
 
-/** The result's lines as picks from either side; empty for typed text. */
-export function currentPicks(s: ConflictSegment): LinePick[] {
-  switch (s.choice) {
-    case 'lines':
-      return s.picks ?? [];
+function presetPicks(s: ConflictSegment, preset: Preset): LinePick[] {
+  switch (preset) {
     case 'ours':
     case 'theirs':
-      return sideLines(s, s.choice);
+      return sideLines(s, preset);
     case 'both':
       return [...sideLines(s, 'ours'), ...sideLines(s, 'theirs')];
     case 'bothTheirsFirst':
       return [...sideLines(s, 'theirs'), ...sideLines(s, 'ours')];
-    default:
-      return [];
   }
 }
 
-/** Whether a side's line is in the block's result, for showing it picked. */
+/** Null resets the block to unresolved. */
+export function withPreset(s: ConflictSegment, preset: Preset | null): ConflictSegment {
+  return { ...s, picks: preset && presetPicks(s, preset), custom: null };
+}
+
+const samePicks = (a: LinePick[], b: LinePick[]) =>
+  a.length === b.length && a.every((p, i) => p.side === b[i].side && p.line === b[i].line);
+
+/** The whole-block choice the picks amount to, if any; a single side wins over both. */
+export function presetOf(s: ConflictSegment): Preset | null {
+  if (!s.picks) return null;
+  const presets: Preset[] = ['ours', 'theirs', 'both', 'bothTheirsFirst'];
+  return presets.find(p => samePicks(s.picks!, presetPicks(s, p))) ?? null;
+}
+
+export const keepsBothUntouched = (s: ConflictSegment) => {
+  const preset = presetOf(s);
+  return preset === 'both' || preset === 'bothTheirsFirst';
+};
+
 export function isPicked(s: ConflictSegment, side: Side, line: number): boolean {
-  return currentPicks(s).some(p => p.side === side && p.line === line);
+  return !!s.picks?.some(p => p.side === side && p.line === line);
 }
 
 /** Adds the line at the end of the result, or takes it out if it is there. */
 export function toggleLine(s: ConflictSegment, side: Side, line: number): ConflictSegment {
-  const picks = currentPicks(s);
-  const next = picks.some(p => p.side === side && p.line === line)
+  const picks = s.picks ?? [];
+  const next = isPicked(s, side, line)
     ? picks.filter(p => p.side !== side || p.line !== line)
     : [...picks, { side, line }];
-  return { ...s, choice: 'lines', picks: next, custom: undefined };
+  return { ...s, picks: next, custom: null };
 }
 
 /** Takes every line of a side out of the result; with nothing chosen yet, the other side stays. */
 export function dropSide(s: ConflictSegment, side: Side): ConflictSegment {
   const other: Side = side === 'ours' ? 'theirs' : 'ours';
-  const base = s.choice === null ? sideLines(s, other) : currentPicks(s);
-  return { ...s, choice: 'lines', picks: base.filter(p => p.side !== side), custom: undefined };
+  const base = s.picks ?? sideLines(s, other);
+  return { ...s, picks: base.filter(p => p.side !== side), custom: null };
 }
 
 // The textarea drops a CRLF file's \r; it goes back on so the file keeps its endings.
 export function withCustomText(s: ConflictSegment, text: string): ConflictSegment {
   const crlf = [...s.ours, ...s.theirs].some(l => l.endsWith('\r'));
   const lines = text === '' ? [] : text.split('\n').map(l => (crlf ? `${l}\r` : l));
-  return { ...s, choice: 'custom', custom: lines, picks: undefined };
+  return { ...s, picks: null, custom: lines };
 }
 
 function tryParseBlock(
@@ -137,7 +141,8 @@ function tryParseBlock(
     type: 'conflict',
     ours,
     theirs,
-    choice: null,
+    picks: null,
+    custom: null,
     startMarker: lines[start],
     midMarker,
     endMarker: lines[i],
