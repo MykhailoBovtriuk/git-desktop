@@ -42,7 +42,7 @@
     "node-pty": "^1.1.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-i18next": "^17.0.4",
+    "react-i18next": "^18.0.3",
     "react-icons": "^5.7.0",
     "shiki": "^4.4.1",
     "simple-git": "^3.36.0",
