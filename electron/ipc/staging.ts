@@ -1,7 +1,7 @@
 import { GitContext } from '../git/context';
 import * as status from '../git/status';
 import { assertString, assertStringArray, optionalBoolean } from '../ipc-validators';
-import { handle, wrapLogged } from './wrap';
+import { handle, wrapWrite } from './wrap';
 
 function pathsDetail(paths: unknown): string | undefined {
   if (!Array.isArray(paths) || paths.length === 0) return undefined;
@@ -10,42 +10,42 @@ function pathsDetail(paths: unknown): string | undefined {
 
 export function registerStagingHandlers(ctx: GitContext) {
   handle('git:stage-files', (_e, paths: unknown) =>
-    wrapLogged('stage', ctx, pathsDetail(paths), () => {
+    wrapWrite('stage', ctx, pathsDetail(paths), async repo => {
       assertStringArray(paths, 'paths');
-      return status.stageFiles(ctx, paths);
+      return status.stageFiles(repo, paths);
     }),
   );
 
   handle('git:unstage-files', (_e, paths: unknown) =>
-    wrapLogged('unstage', ctx, pathsDetail(paths), () => {
+    wrapWrite('unstage', ctx, pathsDetail(paths), async repo => {
       assertStringArray(paths, 'paths');
-      return status.unstageFiles(ctx, paths);
+      return status.unstageFiles(repo, paths);
     }),
   );
 
   handle('git:discard-changes', (_e, paths: unknown) =>
-    wrapLogged('discard', ctx, pathsDetail(paths), () => {
+    wrapWrite('discard', ctx, pathsDetail(paths), async repo => {
       assertStringArray(paths, 'paths');
-      return status.discardChanges(ctx, paths);
+      return status.discardChanges(repo, paths);
     }),
   );
 
   handle('git:commit', (_e, message: unknown) =>
-    wrapLogged('commit', ctx, message, () => {
+    wrapWrite('commit', ctx, message, async repo => {
       assertString(message, 'message');
-      return status.commit(ctx, message);
+      return status.commit(repo, message);
     }),
   );
 
   handle('git:apply-patch', (_e, patch: unknown, opts: unknown) => {
     const { cached, reverse } = (opts ?? {}) as { cached?: unknown; reverse?: unknown };
-    return wrapLogged(
+    return wrapWrite(
       cached !== true ? 'discard' : reverse === true ? 'unstage' : 'stage',
       ctx,
       undefined,
-      async () => {
+      async repo => {
         assertString(patch, 'patch');
-        return status.applyPatch(ctx, patch, {
+        return status.applyPatch(repo, patch, {
           cached: optionalBoolean(cached, 'cached'),
           reverse: optionalBoolean(reverse, 'reverse'),
         });

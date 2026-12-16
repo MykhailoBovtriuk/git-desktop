@@ -3,6 +3,7 @@ import type { IpcResult, LogOp } from '../../src/types';
 import type { IpcChannel, IpcContract } from '../../src/ipc-contract';
 import { logged, logIdOf, type LoggedOptions } from '../log/git-logger';
 import { isRepoPath } from '../ipc-validators';
+import type { ExclusiveOptions, GitContext } from '../git/context';
 
 export const QUIET: LoggedOptions = { quiet: true };
 
@@ -50,6 +51,17 @@ export function wrapLogged<T>(
   options?: LoggedOptions,
 ): Promise<IpcResult<Settled<T>>> {
   return wrap(() => logged(op, repo.getRepoPath(), detailOf(detail), fn, options));
+}
+
+/** For operations that write the index; `fn` must use the context it is given. */
+export function wrapWrite<T>(
+  op: LogOp,
+  ctx: GitContext,
+  detail: unknown,
+  fn: (repo: GitContext) => Promise<T>,
+  options?: ExclusiveOptions,
+): Promise<IpcResult<Settled<T>>> {
+  return wrapLogged(op, ctx, detail, () => ctx.exclusive(fn, options));
 }
 
 export function wrapRead<T>(

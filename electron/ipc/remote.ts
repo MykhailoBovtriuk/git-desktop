@@ -1,7 +1,7 @@
 import { GitContext } from '../git/context';
 import * as remoteGit from '../git/remote';
 import { assertBranchName } from '../ipc-validators';
-import { handle, wrapLogged } from './wrap';
+import { handle, wrapLogged, wrapWrite } from './wrap';
 import { noteConflicts } from '../git/conflicts';
 import type { PullMode } from '../../src/types';
 
@@ -15,10 +15,16 @@ export function registerRemoteHandlers(ctx: GitContext) {
   handle('git:fetch', () => wrapLogged('fetch', ctx, undefined, () => remoteGit.fetch(ctx)));
 
   handle('git:pull', (_e, mode: unknown) =>
-    wrapLogged('pull', ctx, mode ?? undefined, () => {
-      assertPullMode(mode);
-      return noteConflicts(ctx, () => remoteGit.pull(ctx, mode));
-    }),
+    wrapWrite(
+      'pull',
+      ctx,
+      mode ?? undefined,
+      async repo => {
+        assertPullMode(mode);
+        return noteConflicts(repo, () => remoteGit.pull(repo, mode));
+      },
+      { multiStep: true },
+    ),
   );
 
   handle('git:set-pull-rebase', (_e, rebase: unknown) =>

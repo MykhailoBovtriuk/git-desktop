@@ -1,29 +1,29 @@
 import { GitContext } from '../git/context';
 import * as branches from '../git/branches';
 import { assertBranchName, optionalBoolean } from '../ipc-validators';
-import { handle, wrapLogged, wrapRead } from './wrap';
+import { handle, wrapLogged, wrapRead, wrapWrite } from './wrap';
 
 export function registerBranchHandlers(ctx: GitContext) {
   handle('git:get-branches', () => wrapRead(ctx, 'branches', () => branches.getBranches(ctx)));
 
   handle('git:create-branch', (_e, name: unknown) =>
-    wrapLogged('branch-create', ctx, name, () => {
+    wrapWrite('branch-create', ctx, name, async repo => {
       assertBranchName(name, 'name');
-      return branches.createBranch(ctx, name);
+      return branches.createBranch(repo, name);
     }),
   );
 
   handle('git:checkout', (_e, branch: unknown) =>
-    wrapLogged('checkout', ctx, branch, () => {
+    wrapWrite('checkout', ctx, branch, async repo => {
       assertBranchName(branch, 'branch');
-      return branches.checkout(ctx, branch);
+      return branches.checkout(repo, branch);
     }),
   );
 
   handle('git:checkout-force', (_e, branch: unknown) =>
-    wrapLogged('checkout', ctx, branch, () => {
+    wrapWrite('checkout', ctx, branch, async repo => {
       assertBranchName(branch, 'branch');
-      return branches.checkoutForce(ctx, branch);
+      return branches.checkoutForce(repo, branch);
     }),
   );
 

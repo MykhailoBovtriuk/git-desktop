@@ -8,7 +8,7 @@ import {
   assertStringArray,
   assertCommitHash,
 } from '../ipc-validators';
-import { handle, wrapLogged, wrapRead } from './wrap';
+import { handle, wrapRead, wrapWrite } from './wrap';
 
 function assertConflictKind(value: unknown): asserts value is ConflictKind {
   if (!conflicts.CONFLICT_KINDS.includes(value as ConflictKind)) {
@@ -18,10 +18,16 @@ function assertConflictKind(value: unknown): asserts value is ConflictKind {
 
 export function registerMergeHandlers(ctx: GitContext) {
   handle('git:merge', (_e, branch: unknown) =>
-    wrapLogged('merge', ctx, branch, () => {
-      assertBranchName(branch, 'branch');
-      return conflicts.noteConflicts(ctx, () => merge.merge(ctx, branch));
-    }),
+    wrapWrite(
+      'merge',
+      ctx,
+      branch,
+      async repo => {
+        assertBranchName(branch, 'branch');
+        return conflicts.noteConflicts(repo, () => merge.merge(repo, branch));
+      },
+      { multiStep: true },
+    ),
   );
 
   handle('git:get-conflict-state', () =>
@@ -29,21 +35,27 @@ export function registerMergeHandlers(ctx: GitContext) {
   );
 
   handle('git:abort-conflict', (_e, kind: unknown) =>
-    wrapLogged('merge-abort', ctx, kind, () => {
+    wrapWrite('merge-abort', ctx, kind, async repo => {
       assertConflictKind(kind);
-      return conflicts.abortConflict(ctx, kind);
+      return conflicts.abortConflict(repo, kind);
     }),
   );
 
   handle('git:conclude-conflict', (_e, kind: unknown, files: unknown, dropStash: unknown) =>
-    wrapLogged('merge-conclude', ctx, kind, () => {
-      assertConflictKind(kind);
-      // Empty when the banner finishes an operation whose files were all resolved.
-      if (!Array.isArray(files)) throw new Error('Invalid argument: files must be an array');
-      if (files.length) assertStringArray(files, 'files');
-      if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
-      return conflicts.concludeConflict(ctx, kind, files, dropStash);
-    }),
+    wrapWrite(
+      'merge-conclude',
+      ctx,
+      kind,
+      async repo => {
+        assertConflictKind(kind);
+        // Empty when the banner finishes an operation whose files were all resolved.
+        if (!Array.isArray(files)) throw new Error('Invalid argument: files must be an array');
+        if (files.length) assertStringArray(files, 'files');
+        if (dropStash !== null) assertCommitHash(dropStash, 'dropStash');
+        return conflicts.concludeConflict(repo, kind, files, dropStash);
+      },
+      { multiStep: true },
+    ),
   );
 
   handle('git:files-with-conflict-markers', (_e, paths: unknown) =>
@@ -54,10 +66,10 @@ export function registerMergeHandlers(ctx: GitContext) {
   );
 
   handle('git:resolve-with', (_e, filePath: unknown, side: unknown) =>
-    wrapLogged('resolve', ctx, `${filePath} (${side})`, () => {
+    wrapWrite('resolve', ctx, `${filePath} (${side})`, async repo => {
       assertString(filePath, 'filePath');
       if (side !== 'ours' && side !== 'theirs') throw new Error('Invalid conflict side');
-      return conflicts.resolveWith(ctx, filePath, side);
+      return conflicts.resolveWith(repo, filePath, side);
     }),
   );
 
@@ -66,9 +78,9 @@ export function registerMergeHandlers(ctx: GitContext) {
   );
 
   handle('git:mark-resolved', (_e, filePath: unknown) =>
-    wrapLogged('resolve', ctx, filePath, () => {
+    wrapWrite('resolve', ctx, filePath, async repo => {
       assertString(filePath, 'filePath');
-      return merge.markResolved(ctx, filePath);
+      return merge.markResolved(repo, filePath);
     }),
   );
 }

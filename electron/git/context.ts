@@ -1,7 +1,9 @@
 import simpleGit, { SimpleGit, type SimpleGitOptions } from 'simple-git';
 import fs from 'fs/promises';
 import path from 'path';
+import { setTimeout } from 'timers/promises';
 import { attachOutputLogger } from '../log/git-logger';
+import { errorMessage } from '../../src/lib/error-message';
 
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -19,9 +21,20 @@ export function credentialSafeEnv(): NodeJS.ProcessEnv {
   };
 }
 
+const LOCK_RETRY_DELAYS_MS = [100, 200, 400, 800, 1000];
+const INDEX_LOCKED = /Unable to create '.*index\.lock': File exists/;
+
+const isIndexLocked = (err: unknown) => INDEX_LOCKED.test(errorMessage(err));
+
+export interface ExclusiveOptions {
+  multiStep?: boolean;
+}
+
 export class GitContext {
   git: SimpleGit | null = null;
   repoPath: string | null = null;
+  private indexLock: string | null = null;
+  private readonly queues = new Map<string, Promise<unknown>>();
 
   createGit(dir: string, extra: Partial<SimpleGitOptions> = {}): SimpleGit {
     // simple-git's .env() replaces the child env, hence the merge over
@@ -49,9 +62,64 @@ export class GitContext {
       throw new Error('Selected folder is not a Git repository');
     }
     const root = (await git.revparse(['--show-toplevel'])).trim();
+    const indexLock = (await git.raw(['rev-parse', '--git-path', 'index.lock'])).trim();
+    this.indexLock = path.resolve(dirPath, indexLock);
     this.repoPath = root;
     this.git = this.createGit(root);
     return root;
+  }
+
+  /**
+   * Runs an operation that writes the index after the ones already asked for.
+   * `fn` must use the context it is given: by the time its turn comes, this one
+   * may have another repository open. Nested calls would wait for themselves.
+   */
+  exclusive<T>(
+    fn: (repo: GitContext) => Promise<T>,
+    { multiStep = false }: ExclusiveOptions = {},
+  ): Promise<T> {
+    const repo = new GitContext();
+    repo.git = this.git;
+    repo.repoPath = this.repoPath;
+    repo.indexLock = this.indexLock;
+
+    const key = this.repoPath ?? '';
+    const run = () => repo.whenIndexUnlocked(() => fn(repo), multiStep);
+    const result = (this.queues.get(key) ?? Promise.resolve()).then(run);
+    this.queues.set(
+      key,
+      result.catch(() => {}),
+    );
+    return result;
+  }
+
+  // The lock is looked at before git runs, not only in its error: with the
+  // index locked, `stash push` does nothing and reports nothing, and `merge`
+  // claims there are conflicts. A multi-step operation is never repeated: it may
+  // have failed halfway, and a second `stash push` would save a second entry.
+  private async whenIndexUnlocked<T>(fn: () => Promise<T>, multiStep: boolean): Promise<T> {
+    for (const ms of LOCK_RETRY_DELAYS_MS) {
+      if (!(await this.isIndexLockHeld())) {
+        try {
+          return await fn();
+        } catch (err) {
+          if (multiStep || !isIndexLocked(err)) throw err;
+        }
+      }
+      await setTimeout(ms);
+    }
+    if (multiStep && (await this.isIndexLockHeld())) {
+      throw new Error(`Unable to create '${this.indexLock}': File exists.`);
+    }
+    return fn();
+  }
+
+  private async isIndexLockHeld(): Promise<boolean> {
+    if (!this.indexLock) return false;
+    return fs.access(this.indexLock).then(
+      () => true,
+      () => false,
+    );
   }
 
   ensureRepo(): SimpleGit {
