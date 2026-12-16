@@ -23,10 +23,12 @@ function setupMocks({
   staged = ['file.ts'],
   commitImpl = vi.fn().mockResolvedValue(undefined),
   hasIdentity = true as boolean | null,
+  busyCount = 0,
 }: {
   staged?: string[];
   commitImpl?: ReturnType<typeof vi.fn>;
   hasIdentity?: boolean | null;
+  busyCount?: number;
 } = {}) {
   const mockCommit = commitImpl;
   const mockAddToast = vi.fn();
@@ -37,6 +39,7 @@ function setupMocks({
     conflict: null,
     remoteHost: null,
     hasIdentity,
+    busyCount,
   };
   const uiState = { addToast: mockAddToast, openSettings: vi.fn() };
   serveState(useRepoStore, repoState);
@@ -61,6 +64,16 @@ describe('CommitForm', () => {
     setupMocks({ staged: ['file.ts'] });
     render(<CommitForm />);
     expect(screen.getByRole('button', { name: 'commitButton' })).toBeDisabled();
+  });
+
+  it('does not commit while another operation is running', () => {
+    const { mockCommit } = setupMocks({ busyCount: 1 });
+    render(<CommitForm />);
+    const textarea = screen.getByPlaceholderText('commitMessage');
+    fireEvent.change(textarea, { target: { value: 'some message' } });
+    expect(screen.getByRole('button', { name: 'commitButton' })).toBeDisabled();
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true });
+    expect(mockCommit).not.toHaveBeenCalled();
   });
 
   it('commit button is disabled when no staged files', () => {

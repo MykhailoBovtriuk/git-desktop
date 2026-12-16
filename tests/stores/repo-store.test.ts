@@ -493,6 +493,22 @@ describe('repo-store', () => {
     expect(useRepoStore.getState().busyCount).toBe(0);
   });
 
+  it.each(['stageFiles', 'unstageFiles', 'discardChanges'] as const)(
+    '%s counts as busy until the status is reloaded',
+    async action => {
+      const { gitApi } = await import('../../src/api/git-api');
+      const seen: number[] = [];
+      const observe = async () => {
+        seen.push(useRepoStore.getState().busyCount);
+        return null;
+      };
+      vi.mocked(gitApi[action]).mockImplementationOnce(observe as never);
+      await useRepoStore.getState()[action](['a.ts']);
+      expect(seen).toEqual([1]);
+      expect(useRepoStore.getState().busyCount).toBe(0);
+    },
+  );
+
   it('runOperation clears busy even when the operation throws', async () => {
     await expect(
       useRepoStore.getState().runOperation(async () => {
@@ -633,6 +649,30 @@ describe('repo-store race conditions', () => {
     });
     await stale;
     expect(useRepoStore.getState().status.staged).toHaveLength(0);
+  });
+
+  it('shows the second of two overlapping stages once the first one ends', async () => {
+    const { gitApi } = await import('../../src/api/git-api');
+    const staged = (...paths: string[]) => ({
+      staged: paths.map(path => ({ path, status: 'M', staged: true })),
+      unstaged: [],
+      ahead: 0,
+      behind: 0,
+    });
+    const afterFirst = deferred<unknown>();
+    const afterSecond = deferred<unknown>();
+    (gitApi.getStatus as any)
+      .mockImplementationOnce(() => afterFirst.promise)
+      .mockImplementationOnce(() => afterSecond.promise)
+      .mockResolvedValueOnce(staged('a', 'b'));
+    const first = useRepoStore.getState().stageFiles(['a']);
+    const second = useRepoStore.getState().stageFiles(['b']);
+    await vi.waitFor(() => expect(gitApi.getStatus).toHaveBeenCalledTimes(2));
+    afterFirst.resolve(staged('a'));
+    await first;
+    afterSecond.resolve(staged('a', 'b'));
+    await second;
+    expect(useRepoStore.getState().status.staged.map(f => f.path)).toEqual(['a', 'b']);
   });
 
   it('stays busy until every concurrent operation finishes', async () => {

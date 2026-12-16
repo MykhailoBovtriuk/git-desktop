@@ -17,12 +17,14 @@ export function CommitForm() {
     commit,
     status,
     merging,
+    busy,
     hasIdentity: identityKnown,
   } = useRepoStore(
     useShallow(s => ({
       commit: s.commit,
       status: s.status,
       merging: s.conflict?.kind === 'merge',
+      busy: s.busyCount > 0,
       hasIdentity: s.hasIdentity,
     })),
   );
@@ -53,7 +55,8 @@ export function CommitForm() {
 
   const hasStaged = status.staged.length > 0;
   const hasIdentity = identityKnown !== false;
-  const canCommit = message.trim().length > 0 && (hasStaged || merging) && !loading && hasIdentity;
+  const canCommit =
+    message.trim().length > 0 && (hasStaged || merging) && !loading && !busy && hasIdentity;
 
   const handleCommit = async () => {
     if (!canCommit) return;

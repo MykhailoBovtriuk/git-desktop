@@ -1,13 +1,19 @@
 import { GitContext } from '../git/context';
 import * as rebase from '../git/rebase';
 import { assertBranchName } from '../ipc-validators';
-import { handle, wrapLogged } from './wrap';
+import { handle, wrapWrite } from './wrap';
 
 export function registerRebaseHandlers(ctx: GitContext) {
   handle('git:rebase', (_e, branch: unknown) =>
-    wrapLogged('rebase', ctx, branch, () => {
-      assertBranchName(branch, 'branch');
-      return rebase.rebase(ctx, branch);
-    }),
+    wrapWrite(
+      'rebase',
+      ctx,
+      branch,
+      async repo => {
+        assertBranchName(branch, 'branch');
+        return rebase.rebase(repo, branch);
+      },
+      { multiStep: true },
+    ),
   );
 }
