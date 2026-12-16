@@ -39,6 +39,7 @@ function createRepo(): string {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'git-desktop-exclusive-')));
   dirs.push(dir);
   sh('git init -b main', dir);
+  sh('git config core.autocrlf false', dir);
   sh('git config user.email t@t', dir);
   sh('git config user.name T', dir);
   write('file.txt', 'base\n', dir);
