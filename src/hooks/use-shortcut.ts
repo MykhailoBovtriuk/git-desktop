@@ -13,6 +13,13 @@ interface Shortcut {
   mod: 'cmd-or-ctrl' | 'ctrl';
 }
 
+// On a Cyrillic layout the S key gives "і"; there the key's position decides. A
+// Latin layout keeps its own letters: on AZERTY the A key has the code "KeyQ".
+const isLetter = (e: KeyboardEvent, letter: string) =>
+  /^[a-z]$/i.test(e.key)
+    ? e.key.toLowerCase() === letter.toLowerCase()
+    : e.code === `Key${letter.toUpperCase()}`;
+
 export function useShortcut(shortcut: Shortcut, handler: () => void) {
   const handlerRef = useRef(handler);
   useEffect(() => {
@@ -23,7 +30,7 @@ export function useShortcut(shortcut: Shortcut, handler: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.shiftKey || e.altKey) return;
-      if (key !== undefined && e.key.toLowerCase() !== key.toLowerCase()) return;
+      if (key !== undefined && !isLetter(e, key)) return;
       if (code !== undefined && e.code !== code) return;
       const pressed =
         mod === 'ctrl'

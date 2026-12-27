@@ -129,6 +129,67 @@ describe('git operations', () => {
     expect(content).toBe('hello');
   });
 
+  describe('restoreToCommit', () => {
+    const at = (name: string) => path.join(tmpDir, name);
+    const isClean = async () => {
+      const { staged, unstaged } = await statusGit.getStatus(git);
+      return staged.length + unstaged.length === 0;
+    };
+
+    it('undoes staged and unstaged changes alike', async () => {
+      await git.openRepo(tmpDir);
+      fs.writeFileSync(at('file.txt'), 'staged');
+      await statusGit.stageFiles(git, ['file.txt']);
+      fs.writeFileSync(at('file.txt'), 'and more');
+
+      await statusGit.restoreToCommit(git, 'file.txt');
+      expect(fs.readFileSync(at('file.txt'), 'utf8')).toBe('hello');
+      expect(await isClean()).toBe(true);
+    });
+
+    it('deletes a file that was never committed, staged or not', async () => {
+      await git.openRepo(tmpDir);
+      fs.writeFileSync(at('new.txt'), 'a');
+      await statusGit.restoreToCommit(git, 'new.txt');
+      expect(fs.existsSync(at('new.txt'))).toBe(false);
+
+      fs.writeFileSync(at('new.txt'), 'a');
+      await statusGit.stageFiles(git, ['new.txt']);
+      fs.writeFileSync(at('new.txt'), 'b');
+      await statusGit.restoreToCommit(git, 'new.txt');
+      expect(fs.existsSync(at('new.txt'))).toBe(false);
+      expect(await isClean()).toBe(true);
+    });
+
+    it('gives a renamed file its old name back', async () => {
+      await git.openRepo(tmpDir);
+      execSync('git mv file.txt moved.txt', { cwd: tmpDir });
+      await statusGit.restoreToCommit(git, 'moved.txt');
+      expect(fs.readFileSync(at('file.txt'), 'utf8')).toBe('hello');
+      expect(fs.existsSync(at('moved.txt'))).toBe(false);
+      expect(await isClean()).toBe(true);
+    });
+
+    it('keeps a new file that took the old name of a renamed one', async () => {
+      await git.openRepo(tmpDir);
+      execSync('git mv file.txt moved.txt', { cwd: tmpDir });
+      fs.writeFileSync(at('file.txt'), 'new work');
+      await statusGit.restoreToCommit(git, 'moved.txt');
+      expect(fs.readFileSync(at('file.txt'), 'utf8')).toBe('new work');
+    });
+
+    it('takes a name with brackets literally', async () => {
+      await git.openRepo(tmpDir);
+      for (const f of ['[id].ts', 'i.ts']) fs.writeFileSync(at(f), 'old');
+      execSync('git add . && git commit -m routes', { cwd: tmpDir });
+      for (const f of ['[id].ts', 'i.ts']) fs.writeFileSync(at(f), 'new');
+
+      await statusGit.restoreToCommit(git, '[id].ts');
+      expect(fs.readFileSync(at('[id].ts'), 'utf8')).toBe('old');
+      expect(fs.readFileSync(at('i.ts'), 'utf8')).toBe('new');
+    });
+  });
+
   it('createBranch creates a branch at HEAD and switches to it', async () => {
     await git.openRepo(tmpDir);
     await branchesGit.createBranch(git, 'feature/login');
@@ -297,6 +358,41 @@ describe('git operations', () => {
     await git.openRepo(tmpDir);
     const diff = await statusGit.getWorkingDiff(git, 'file.txt');
     expect(diff).toBe('');
+  });
+
+  it('every diff can carry the whole file as context', async () => {
+    const lines = Array.from({ length: 200 }, (_, i) => `line ${i + 1}`);
+    const target = path.join(tmpDir, 'long.txt');
+    const write = () => fs.writeFileSync(target, lines.join('\n') + '\n');
+    write();
+    execSync('git add . && git commit -m "long"', { cwd: tmpDir });
+    lines[99] = 'changed';
+    write();
+    await git.openRepo(tmpDir);
+
+    const expectWhole = (partial: string, whole: string) => {
+      expect(partial).toContain('@@ -97,7 +97,7 @@');
+      expect(whole).toContain('@@ -1,200 +1,200 @@');
+      expect(whole).toContain('\n line 1\n');
+      expect(whole).toContain('\n line 200\n');
+    };
+    expectWhole(
+      await statusGit.getWorkingDiff(git, 'long.txt'),
+      await statusGit.getWorkingDiff(git, 'long.txt', false, true),
+    );
+    execSync('git add .', { cwd: tmpDir });
+    expectWhole(
+      await statusGit.getStagedDiff(git, 'long.txt'),
+      await statusGit.getStagedDiff(git, 'long.txt', false, true),
+    );
+    execSync('git stash', { cwd: tmpDir });
+    expectWhole(await stashGit.getStashDiff(git, 0), await stashGit.getStashDiff(git, 0, true));
+    execSync('git stash pop && git commit -am "change"', { cwd: tmpDir });
+    const [{ hash }] = await historyGit.getLog(git, 1, 0);
+    expectWhole(
+      await historyGit.getFileDiff(git, hash, 'long.txt'),
+      await historyGit.getFileDiff(git, hash, 'long.txt', false, true),
+    );
   });
 
   it('getBranches reports no tracking for a branch without an upstream', async () => {

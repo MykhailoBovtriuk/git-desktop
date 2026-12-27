@@ -4,5 +4,11 @@
   "loadFailed": "Failed to load diff",
   "stageHunk": "Stage hunk",
   "unstageHunk": "Unstage hunk",
-  "whitespaceHidden": "Whitespace hidden: line staging is off"
+  "whitespaceHidden": "Whitespace hidden: line staging is off",
+  "unresolvedConflict": "This file has an unresolved conflict.",
+  "resolveConflict": "Resolve conflict",
+  "showLines_one": "Show {{count}} hidden line ({{from}})",
+  "showLines_other": "Show {{count}} hidden lines ({{from}}–{{to}})",
+  "hideLines_one": "Hide {{count}} line ({{from}})",
+  "hideLines_other": "Hide {{count}} lines ({{from}}–{{to}})"
 }

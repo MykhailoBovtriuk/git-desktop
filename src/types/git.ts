@@ -59,6 +59,8 @@ export interface ConflictState {
   files: ConflictFile[];
   ours: string;
   theirs: string;
+  /** The commit or patch it stopped on, for operations that can stop several times. */
+  step?: string;
   /** A cherry-pick, revert or am waiting with nothing staged against HEAD: concluding skips it. */
   empty?: boolean;
 }

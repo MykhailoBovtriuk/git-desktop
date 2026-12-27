@@ -5,6 +5,7 @@ import { useRepoStore } from '../../stores/repo-store';
 import { useUiStore } from '../../stores/ui-store';
 import { useAccountStore } from '../../stores/account-store';
 import { Avatar, cn } from '../../shared/ui';
+import { FilesToggle } from './FilesToggle';
 import { PanelButtons } from './PanelButtons';
 import { SidebarToggle } from './SidebarToggle';
 import { useCurrentAccount } from '../../hooks/use-current-account';
@@ -78,7 +79,8 @@ export function Footer() {
 
   return (
     <div className="relative h-10 bg-mantle border-t border-surface0 flex items-center justify-between px-3 shrink-0 select-none">
-      <div className="shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
+        <FilesToggle />
         <SidebarToggle />
       </div>
       <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 text-xs max-w-[45%]">

@@ -21,5 +21,6 @@
   "deleteUntrackedFile": "Niet-getrackt bestand verwijderen",
   "untrackedFile": "Niet-getrackt (nieuw bestand)",
   "noIdentity": "Git weet niet wie je bent, dus committen is geblokkeerd.",
-  "noIdentityAction": "Stel je naam en e-mailadres in"
+  "noIdentityAction": "Stel je naam en e-mailadres in",
+  "openFile": "Openen in projectbestanden"
 }

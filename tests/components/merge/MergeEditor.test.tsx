@@ -168,6 +168,9 @@ describe('MergeEditor mixing lines', () => {
     const add = screen.getAllByTitle('addLine');
     fireEvent.click(add[1]);
     fireEvent.click(add[2]);
+    expect(saveButton()).toBeDisabled();
+    fireEvent.click(screen.getByTitle('dropCurrentBlock'));
+    fireEvent.click(screen.getByTitle('dropIncomingBlock'));
     expect(await save()).toBe('m2\nf1');
   });
 
@@ -179,6 +182,28 @@ describe('MergeEditor mixing lines', () => {
     fireEvent.change(screen.getByLabelText('blockEdit'), { target: { value: 'm1 and f1' } });
     expect(await save()).toBe('m1 and f1');
     expect(uiState.confirmDanger).not.toHaveBeenCalled();
+  });
+
+  it('highlights the code while it is edited and after typing', async () => {
+    const { conflict, ...rest } = repoState;
+    serveState(useRepoStore, {
+      ...rest,
+      conflict: { ...conflict, files: [{ ...conflict.files[0], path: 'a.ts' }] },
+    });
+    serveState(useUiStore, { ...uiState, activeMergeFile: 'a.ts' });
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByTitle('blockEdit'));
+    const editor = screen.getByLabelText('blockEdit');
+    fireEvent.change(editor, { target: { value: 'const a = 1;\nreturn a;' } });
+
+    const shown = editor.previousElementSibling!;
+    expect(shown.textContent!.trimEnd()).toBe('const a = 1;\nreturn a;');
+    await waitFor(() => {
+      const colors = [...shown.querySelectorAll('span')].map(s => s.style.color);
+      expect(new Set(colors.filter(Boolean)).size).toBeGreaterThan(1);
+    });
   });
 
   it('asks before auto-committing a block that keeps both sides as they are', async () => {
@@ -198,8 +223,8 @@ describe('MergeEditor mixing lines', () => {
     await screen.findByText('m1');
     fireEvent.click(screen.getByText('blockBoth'));
     const remove = screen.getAllByTitle('removeLine');
-    expect(remove).toHaveLength(8);
-    fireEvent.click(remove[6]);
+    expect(remove).toHaveLength(4);
+    fireEvent.click(remove[2]);
     expect(await save()).toBe('m1\nm2\nf2');
     expect(uiState.confirmDanger).not.toHaveBeenCalled();
   });
@@ -209,7 +234,7 @@ describe('MergeEditor mixing lines', () => {
     render(<MergeEditor />);
     await screen.findByText('m1');
     fireEvent.click(screen.getByText('blockBoth'));
-    fireEvent.click(screen.getAllByTitle('removeLine')[2]);
+    fireEvent.click(screen.getAllByTitle('removeLine')[0]);
     expect(await save()).toBe('m2\nf1\nf2');
   });
 
@@ -217,10 +242,35 @@ describe('MergeEditor mixing lines', () => {
     vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
     render(<MergeEditor />);
     await screen.findByText('m1');
-    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(screen.getByTitle('useIncomingBlock'));
+    expect(saveButton()).toBeDisabled();
     fireEvent.click(screen.getByTitle('dropCurrentBlock'));
     expect(await save()).toBe('f1\nf2');
     expect(uiState.confirmDanger).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['useCurrentBlock', '«', 'dropCurrentBlock'],
+    ['dropCurrentBlock', '↶', 'useCurrentBlock'],
+  ])('%s leaves only a way back, which restores both buttons', async (press, glyph, gone) => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(CONFLICTED);
+    render(<MergeEditor />);
+    await screen.findByText('main');
+    const highlighted = () => screen.getAllByText('main')[0].parentElement!.className;
+    expect(highlighted()).toContain('bg-red');
+
+    fireEvent.click(screen.getByTitle(press));
+    expect(highlighted()).not.toContain('bg-red');
+    expect(screen.queryByTitle(press)).not.toBeInTheDocument();
+    expect(screen.queryByTitle(gone)).not.toBeInTheDocument();
+    expect(screen.getByTitle('useIncomingBlock')).toBeInTheDocument();
+
+    const back = screen.getAllByTitle(press === 'useCurrentBlock' ? 'undoTake' : 'undoDrop');
+    expect(back.map(b => b.textContent)).toEqual([glyph, glyph]);
+    fireEvent.click(back[1]);
+    expect(highlighted()).toContain('bg-red');
+    expect(screen.getByTitle('useCurrentBlock')).toBeInTheDocument();
+    expect(screen.getByTitle('dropCurrentBlock')).toBeInTheDocument();
   });
 
   it('swaps the order of both sides', async () => {
@@ -230,5 +280,152 @@ describe('MergeEditor mixing lines', () => {
     fireEvent.click(screen.getByText('blockBoth'));
     fireEvent.click(screen.getByTitle('blockSwap'));
     expect(await save()).toBe('f1\nf2\nm1\nm2');
+  });
+
+  const insertLines = () =>
+    screen.queryAllByTestId(/^insert-/).map(el => el.dataset.testid!.replace('insert-', ''));
+  const isBefore = (a: Element, b: Element) =>
+    !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('hovering an arrow marks where that side goes, after what is already taken', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    expect(insertLines()).toEqual([]);
+
+    fireEvent.mouseEnter(screen.getByTitle('useIncomingBlock'));
+    expect(insertLines()).toEqual(['theirs']);
+    fireEvent.click(screen.getByTitle('useIncomingBlock'));
+    expect(insertLines()).toEqual([]);
+
+    fireEvent.mouseEnter(screen.getByTitle('useCurrentBlock'));
+    expect(insertLines()).toEqual(['ours']);
+    const taken = screen.getAllByTitle('removeLine');
+    expect(isBefore(taken[1], screen.getByTestId('insert-ours'))).toBe(true);
+    fireEvent.mouseLeave(screen.getByTitle('useCurrentBlock'));
+    expect(insertLines()).toEqual([]);
+  });
+
+  it('hovering the arrow of a single line marks its place too', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.mouseEnter(screen.getAllByTitle('addLine')[1]);
+    expect(insertLines()).toEqual(['ours']);
+  });
+
+  it('offers both sides only away from the arrows, and marks both when hovered', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    const both = screen.getByText('blockBoth');
+    fireEvent.mouseEnter(screen.getByTitle('useCurrentBlock'));
+    expect(both.parentElement).toHaveClass('invisible');
+    fireEvent.mouseLeave(screen.getByTitle('useCurrentBlock'));
+    expect(both.parentElement).not.toHaveClass('invisible');
+
+    fireEvent.mouseEnter(both);
+    expect(insertLines()).toEqual(['ours', 'theirs']);
+    fireEvent.click(both);
+    expect(insertLines()).toEqual([]);
+  });
+
+  const sideButtons = () =>
+    screen.queryAllByTitle(
+      /^(use|drop)(Current|Incoming)Block$|^addLine$|^dropLine$|^undoTake$|^undoDrop$/,
+    );
+
+  it('both in a block hides its arrows and crosses until the cross undoes it', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByTitle('useCurrentBlock'));
+    const before = sideButtons().map(b => b.title);
+
+    fireEvent.click(screen.getByText('blockBoth'));
+    expect(sideButtons()).toEqual([]);
+    expect(screen.queryByText('blockBoth')).not.toBeInTheDocument();
+    expect(screen.getByTitle('blockEdit')).toBeInTheDocument();
+    expect(saveButton()).not.toBeDisabled();
+
+    fireEvent.click(screen.getByTitle('blockSwap'));
+    expect(sideButtons()).toEqual([]);
+    fireEvent.click(screen.getByTitle('undoBlockChoice'));
+    expect(sideButtons().map(b => b.title)).toEqual(before);
+    expect(screen.getByText('blockBoth')).toBeInTheDocument();
+    expect(screen.getAllByTitle('removeLine')).toHaveLength(2);
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('text typed after both is dropped together with the choice', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(TWO);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getByText('blockBoth'));
+    fireEvent.click(screen.getByTitle('blockEdit'));
+    fireEvent.change(screen.getByLabelText('blockEdit'), { target: { value: 'typed' } });
+    fireEvent.click(screen.getByTitle('discardTyped'));
+    expect(sideButtons()).toEqual([]);
+    fireEvent.click(screen.getByTitle('blockEdit'));
+    fireEvent.click(screen.getByTitle('undoBlockChoice'));
+    expect(screen.queryByLabelText('blockEdit')).not.toBeInTheDocument();
+    expect(screen.getByTitle('useCurrentBlock')).toBeInTheDocument();
+  });
+
+  const BLOCKS = `${TWO}\nmid\n${TWO.replace(/m(\d)/g, 'M$1').replace(/f(\d)/g, 'F$1')}`;
+
+  it.each([
+    ['the current side', () => screen.getAllByText('useThis')[0], 'm1\nm2\nmid\nM1\nM2'],
+    ['the incoming side', () => screen.getAllByText('useThis')[1], 'f1\nf2\nmid\nF1\nF2'],
+    ['both', () => screen.getByText('both'), 'm1\nm2\nf1\nf2\nmid\nM1\nM2\nF1\nF2'],
+  ])('%s for the whole file can be undone to what was there before', async (_, button, text) => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(BLOCKS);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getAllByText('blockBoth')[0]);
+    const before = sideButtons().map(b => b.title);
+
+    fireEvent.click(button());
+    expect(sideButtons()).toEqual([]);
+    expect(screen.queryByText('useThis')).not.toBeInTheDocument();
+    expect(screen.queryByText('both')).not.toBeInTheDocument();
+    expect(screen.getByText('reset')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('undoFileChoice'));
+    expect(sideButtons().map(b => b.title)).toEqual(before);
+    expect(screen.getAllByTitle('undoBlockChoice')).toHaveLength(1);
+    expect(screen.getAllByText('useThis')).toHaveLength(2);
+
+    fireEvent.click(button());
+    expect(await save()).toBe(text);
+  });
+
+  it('a block taken out of the whole-file choice keeps its own result when that is undone', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(BLOCKS);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getAllByText('useThis')[0]);
+    fireEvent.click(screen.getAllByTitle('undoBlockChoice')[1]);
+    fireEvent.click(screen.getByText('blockBoth'));
+
+    fireEvent.click(screen.getByTitle('undoFileChoice'));
+    expect(screen.queryByTitle('undoFileChoice')).not.toBeInTheDocument();
+    expect(screen.getAllByTitle('undoBlockChoice')).toHaveLength(1);
+    fireEvent.click(screen.getByTitle('useIncomingBlock'));
+    fireEvent.click(screen.getByTitle('dropCurrentBlock'));
+    expect(await save()).toBe('f1\nf2\nmid\nM1\nM2\nF1\nF2');
+  });
+
+  it('reset clears a whole-file choice together with what was before it', async () => {
+    vi.mocked(gitApi.readFile).mockResolvedValue(BLOCKS);
+    render(<MergeEditor />);
+    await screen.findByText('m1');
+    fireEvent.click(screen.getAllByText('blockBoth')[0]);
+    fireEvent.click(screen.getByText('both'));
+    fireEvent.click(screen.getByText('reset'));
+    expect(screen.queryByTitle(/^undo/)).not.toBeInTheDocument();
+    expect(screen.getAllByTitle('useCurrentBlock')).toHaveLength(2);
+    expect(screen.getAllByText('blockBoth')).toHaveLength(2);
+    expect(saveButton()).toBeDisabled();
   });
 });

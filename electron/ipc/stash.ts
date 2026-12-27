@@ -82,10 +82,10 @@ export function registerStashHandlers(ctx: GitContext) {
     }),
   );
 
-  handle('git:get-stash-diff', (_e, index: unknown) =>
+  handle('git:get-stash-diff', (_e, index: unknown, wholeFile: unknown) =>
     wrapRead(ctx, stashDetail(index), async () => {
       assertNonNegativeInteger(index, 'index');
-      return stash.getStashDiff(ctx, index);
+      return stash.getStashDiff(ctx, index, optionalBoolean(wholeFile, 'wholeFile'));
     }),
   );
 }

@@ -6,7 +6,9 @@ import type {
   Commit,
   ConcludeResult,
   ConflictState,
+  DirEntry,
   DownloadedUpdate,
+  FilePreview,
   GitIdentities,
   GitStatus,
   LogEntry,
@@ -61,6 +63,7 @@ export interface IpcContract {
   'git:stage-files': null;
   'git:unstage-files': null;
   'git:discard-changes': null;
+  'git:restore-to-commit': null;
   'git:commit': string;
   'git:fetch': null;
   'git:pull': string;
@@ -96,6 +99,9 @@ export interface IpcContract {
   'git:set-identity': null;
   'git:read-file': string;
   'git:write-file': null;
+  'git:list-dir': DirEntry[] | null;
+  'git:preview-file': FilePreview;
+  'git:read-committed': string | null;
   'git:get-stash-list': StashEntry[];
   'git:stash-save': null;
   'git:get-stash-top': string | null;

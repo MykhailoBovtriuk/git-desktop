@@ -20,6 +20,7 @@ import enUpdate from './en/update.json';
 import enSync from './en/sync.json';
 import enLogs from './en/logs.json';
 import enTerminal from './en/terminal.json';
+import enFiles from './en/files.json';
 
 import ukCommon from './uk/common.json';
 import ukStaging from './uk/staging.json';
@@ -39,6 +40,7 @@ import ukUpdate from './uk/update.json';
 import ukSync from './uk/sync.json';
 import ukLogs from './uk/logs.json';
 import ukTerminal from './uk/terminal.json';
+import ukFiles from './uk/files.json';
 
 import nlCommon from './nl/common.json';
 import nlStaging from './nl/staging.json';
@@ -58,6 +60,7 @@ import nlUpdate from './nl/update.json';
 import nlSync from './nl/sync.json';
 import nlLogs from './nl/logs.json';
 import nlTerminal from './nl/terminal.json';
+import nlFiles from './nl/files.json';
 
 i18n
   .use(LanguageDetector)
@@ -85,6 +88,7 @@ i18n
         sync: enSync,
         logs: enLogs,
         terminal: enTerminal,
+        files: enFiles,
       },
       uk: {
         common: ukCommon,
@@ -105,6 +109,7 @@ i18n
         sync: ukSync,
         logs: ukLogs,
         terminal: ukTerminal,
+        files: ukFiles,
       },
       nl: {
         common: nlCommon,
@@ -125,6 +130,7 @@ i18n
         sync: nlSync,
         logs: nlLogs,
         terminal: nlTerminal,
+        files: nlFiles,
       },
     },
     // No 'navigator': English is the default until the user picks a language,

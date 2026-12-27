@@ -18,6 +18,7 @@ export const gitApi = {
   stageFiles: (paths: string[]) => invoke('git:stage-files', paths),
   unstageFiles: (paths: string[]) => invoke('git:unstage-files', paths),
   discardChanges: (paths: string[]) => invoke('git:discard-changes', paths),
+  restoreToCommit: (path: string) => invoke('git:restore-to-commit', path),
   commit: (message: string) => invoke('git:commit', message),
   fetch: () => invoke('git:fetch'),
   pull: (mode: PullMode | null = null) => invoke('git:pull', mode),
@@ -37,12 +38,12 @@ export const gitApi = {
   deleteRemoteBranch: (remote: string, branch: string) =>
     invoke('git:delete-remote-branch', remote, branch),
   getCommitDiff: (hash: string) => invoke('git:get-commit-diff', hash),
-  getFileDiff: (hash: string, filePath: string, ignoreWhitespace = false) =>
-    invoke('git:get-file-diff', hash, filePath, ignoreWhitespace),
-  getWorkingDiff: (filePath: string, ignoreWhitespace = false) =>
-    invoke('git:get-working-diff', filePath, ignoreWhitespace),
-  getStagedDiff: (filePath: string, ignoreWhitespace = false) =>
-    invoke('git:get-staged-diff', filePath, ignoreWhitespace),
+  getFileDiff: (hash: string, filePath: string, ignoreWhitespace = false, wholeFile = false) =>
+    invoke('git:get-file-diff', hash, filePath, ignoreWhitespace, wholeFile),
+  getWorkingDiff: (filePath: string, ignoreWhitespace = false, wholeFile = false) =>
+    invoke('git:get-working-diff', filePath, ignoreWhitespace, wholeFile),
+  getStagedDiff: (filePath: string, ignoreWhitespace = false, wholeFile = false) =>
+    invoke('git:get-staged-diff', filePath, ignoreWhitespace, wholeFile),
   getConflictState: () => invoke('git:get-conflict-state'),
   abortConflict: (kind: ConflictKind) => invoke('git:abort-conflict', kind),
   concludeConflict: (kind: ConflictKind, files: string[], dropStash: string | null) =>
@@ -57,6 +58,9 @@ export const gitApi = {
     invoke('git:set-identity', scope, identity),
   readFile: (p: string) => invoke('git:read-file', p),
   writeFile: (p: string, c: string) => invoke('git:write-file', p, c),
+  listDir: (dir: string) => invoke('git:list-dir', dir),
+  previewFile: (p: string) => invoke('git:preview-file', p),
+  readCommitted: (p: string) => invoke('git:read-committed', p),
   getStashList: () => invoke('git:get-stash-list'),
   stashSave: (message?: string, staged?: boolean, includeUntracked?: boolean) =>
     invoke('git:stash-save', message, staged, includeUntracked),
@@ -65,6 +69,7 @@ export const gitApi = {
   stashPop: (index: number) => invoke('git:stash-pop', index),
   stashPopByHash: (sha: string) => invoke('git:stash-pop-hash', sha),
   stashDrop: (index: number) => invoke('git:stash-drop', index),
-  getStashDiff: (index: number) => invoke('git:get-stash-diff', index),
+  getStashDiff: (index: number, wholeFile = false) =>
+    invoke('git:get-stash-diff', index, wholeFile),
   onGitChanged: (cb: () => void) => window.electronAPI.onGitChanged(cb),
 };

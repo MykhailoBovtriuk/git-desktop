@@ -10,6 +10,7 @@ import * as stashGit from '../electron/git/stash';
 import * as remoteGit from '../electron/git/remote';
 import * as rebaseGit from '../electron/git/rebase';
 import * as statusGit from '../electron/git/status';
+import { parseDiff } from '../src/components/diff/parse-diff';
 import { classifyGitError } from '../src/lib/git-error-mapper';
 
 let root: string;
@@ -118,6 +119,7 @@ describe('getConflictState', () => {
       files: [textFile('f.txt')],
       ours: 'feature',
       theirs: 'main',
+      step: expect.any(String),
     });
   });
 
@@ -127,6 +129,80 @@ describe('getConflictState', () => {
       sh('git cherry-pick feature');
     } catch {}
     expect(await conflictsGit.getConflictState(git)).toMatchObject({ kind: 'cherry-pick' });
+  });
+});
+
+describe('a commit being cherry-picked or reverted', () => {
+  const subject = 'Multiply every total in the cart & the "price" list by the tax rate';
+  const stopOn = (cmd: string) => {
+    try {
+      sh(cmd);
+    } catch {}
+    return conflictsGit.getConflictState(git);
+  };
+
+  beforeEach(() => {
+    sh('git checkout -qb feature');
+    write('f.txt', 'one\n');
+    write('msg', subject);
+    sh('git commit -qF msg f.txt');
+    write('f.txt', 'two\n');
+    sh('git commit -qam second');
+  });
+
+  it('is named by its shortened subject and hash, not by its distance from a branch', async () => {
+    const hash = sh('git rev-parse --short feature~1');
+    sh('git checkout -q main');
+    write('f.txt', 'main\n');
+    sh('git commit -qam mainchg');
+
+    expect(await stopOn('git cherry-pick feature~1')).toMatchObject({
+      kind: 'cherry-pick',
+      ours: 'main',
+      theirs: `Multiply every total in the cart & the "… · ${hash}`,
+    });
+  });
+
+  it('is named the same way in a revert', async () => {
+    const hash = sh('git rev-parse --short HEAD~1');
+    expect(await stopOn('git revert --no-edit HEAD~1')).toMatchObject({
+      kind: 'revert',
+      ours: 'feature',
+      theirs: `Multiply every total in the cart & the "… · ${hash}`,
+    });
+  });
+});
+
+describe('the step an operation stopped on', () => {
+  beforeEach(() => {
+    divergeOnFeature();
+    sh('git checkout -q feature');
+    write('f.txt', 'feature again\n');
+    sh('git commit -qam feat');
+  });
+
+  const resolve = async (kind: 'rebase' | 'cherry-pick', content: string) => {
+    write('f.txt', content);
+    sh('git add f.txt');
+    await conflictsGit.concludeConflict(git, kind, []).catch(() => {});
+    return conflictsGit.getConflictState(git);
+  };
+
+  it.each([
+    ['rebase', 'git rebase main'],
+    ['cherry-pick', 'git checkout -q main && git cherry-pick feature~2..feature'],
+  ] as const)('changes with every commit of a %s, not with a refresh', async (kind, start) => {
+    const steps = [sh('git rev-parse feature~1'), sh('git rev-parse feature')];
+    try {
+      sh(start);
+    } catch {}
+    const first = await conflictsGit.getConflictState(git);
+    expect(first).toMatchObject({ kind, step: steps[0] });
+    expect(await conflictsGit.getConflictState(git)).toEqual(first);
+
+    const second = await resolve(kind, 'resolved\n');
+
+    expect(second).toMatchObject({ kind, step: steps[1], files: [textFile('f.txt')] });
   });
 });
 
@@ -243,6 +319,63 @@ describe('conflicts that are not editable text', () => {
 
     expect(fs.existsSync(path.join(repo, 'f.txt'))).toBe(false);
     expect(await conflictsGit.getConflictState(git)).toMatchObject({ kind: 'merge', files: [] });
+  });
+});
+
+describe('getWorkingDiff of an unmerged file', () => {
+  const diffOf = async (file: string, whole = false) =>
+    parseDiff(await statusGit.getWorkingDiff(git, file, false, whole));
+
+  beforeEach(() => {
+    sh('git config merge.conflictStyle merge');
+  });
+
+  it('shows the text with its conflict markers against HEAD', async () => {
+    divergeOnFeature();
+    await mergeGit.merge(git, 'feature');
+
+    const [diff] = await diffOf('f.txt');
+
+    expect(diff.hunks[0].lines.map(l => [l.type, l.content])).toEqual([
+      ['add', '<<<<<<< HEAD'],
+      ['context', 'main'],
+      ['add', '======='],
+      ['add', 'feature'],
+      ['add', '>>>>>>> feature'],
+    ]);
+  });
+
+  it('carries the whole file as context when asked', async () => {
+    const text = (mid: string) =>
+      Array.from({ length: 41 }, (_, i) => (i === 20 ? mid : `line ${i + 1}`)).join('\n') + '\n';
+    write('long.txt', text('base'));
+    sh('git add . && git commit -qm long');
+    sh('git checkout -qb feature');
+    write('long.txt', text('feature'));
+    sh('git commit -qam feat && git checkout -q main');
+    write('long.txt', text('main'));
+    sh('git commit -qam mainchg');
+    await mergeGit.merge(git, 'feature');
+
+    expect((await diffOf('long.txt'))[0].hunks[0]).toMatchObject({ oldStart: 18, oldCount: 7 });
+    expect((await diffOf('long.txt', true))[0].hunks[0]).toMatchObject({
+      oldStart: 1,
+      oldCount: 41,
+      newCount: 45,
+    });
+  });
+
+  it('shows a file added on both sides, and one deleted here', async () => {
+    sh('git checkout -qb feature');
+    write('new.txt', 'feature\n');
+    write('f.txt', 'changed\n');
+    sh('git add . && git commit -qm feat && git checkout -q main');
+    write('new.txt', 'main\n');
+    sh('git rm -q f.txt && git add . && git commit -qm mainchg');
+    await mergeGit.merge(git, 'feature');
+
+    expect((await diffOf('new.txt'))[0]).toMatchObject({ additions: 4, deletions: 0 });
+    expect((await diffOf('f.txt'))[0]).toMatchObject({ status: 'A', additions: 1 });
   });
 });
 
@@ -445,6 +578,7 @@ describe('what git says when an operation cannot start', () => {
       files: [textFile('f.txt')],
       ours: 'origin/main',
       theirs: 'main',
+      step: expect.any(String),
     });
   });
 });
@@ -482,7 +616,8 @@ describe('an operation still waiting once every file is resolved', () => {
       kind: 'cherry-pick',
       files: [],
       ours: 'main',
-      theirs: 'feature',
+      theirs: `feat · ${sh('git rev-parse --short CHERRY_PICK_HEAD')}`,
+      step: expect.any(String),
     });
   });
 
@@ -519,6 +654,7 @@ describe('an operation still waiting once every file is resolved', () => {
       files: [],
       ours: expect.any(String),
       theirs: expect.any(String),
+      step: expect.any(String),
     });
 
     expect((await conflictsGit.concludeConflict(git, 'rebase', [])).skipped).toBe(false);
@@ -536,6 +672,7 @@ describe('an operation still waiting once every file is resolved', () => {
       files: [],
       ours: 'main',
       theirs: 'feature',
+      step: expect.any(String),
     });
     await conflictsGit.concludeConflict(git, 'rebase', []);
     expect(await conflictsGit.getConflictState(git)).toBeNull();
@@ -620,6 +757,7 @@ describe('git am that stops on a conflict', () => {
       files: [],
       ours: 'main',
       theirs: 'patch',
+      step: expect.any(String),
       empty: true,
     });
     expect((await conflictsGit.concludeConflict(git, 'am', [])).skipped).toBe(true);

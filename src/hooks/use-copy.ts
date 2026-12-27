@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useCopy(ms = 1500) {
+export function useCopy(ms = 1500, onError?: () => void) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -19,7 +19,7 @@ export function useCopy(ms = 1500) {
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), ms);
       })
-      .catch(() => {});
+      .catch(() => onError?.());
   };
 
   return { copied, copy };

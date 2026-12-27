@@ -12,6 +12,7 @@ vi.mock('../../../src/stores/repo-store', () => ({
 
 import { ConflictBanner } from '../../../src/components/merge/ConflictBanner';
 import { MergeConflictModal } from '../../../src/components/merge/MergeConflictModal';
+import { conflictKey } from '../../../src/components/merge/useConflictActions';
 import { useRepoStore } from '../../../src/stores/repo-store';
 import { useUiStore } from '../../../src/stores/ui-store';
 import { serveState } from '../../helpers/store';
@@ -89,8 +90,31 @@ describe('conflict modal and banner', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('opens again when a rebase stops on its next commit, but not for the same stop', () => {
+    const stop = (step: string, files = [file('a.txt')]): ConflictState => ({
+      ...mergeConflict,
+      kind: 'rebase',
+      files,
+      step,
+    });
+    repoState.conflict = stop('first');
+    const { rerender } = render(<Both />);
+    fireEvent.click(screen.getByText('resolveLater'));
+
+    repoState.conflict = stop('first');
+    rerender(<Both />);
+    act(() => useUiStore.setState({ activeView: 'history' }));
+    act(() => useUiStore.setState({ activeView: 'changes' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    repoState.conflict = stop('second');
+    rerender(<Both />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('Resolve in the banner opens the editor on the first file', () => {
-    useUiStore.setState({ deferredConflict: 'merge\0main\0feature' });
+    useUiStore.setState({ deferredConflict: conflictKey(mergeConflict) });
     render(<ConflictBanner />);
     fireEvent.click(screen.getByText('resolveConflicts'));
     expect(useUiStore.getState().activeView).toBe('merge-editor');

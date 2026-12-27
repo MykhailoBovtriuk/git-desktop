@@ -8,7 +8,7 @@ import { useGitAction } from '../../hooks/use-git-action';
 import type { ConcludeResult, ConflictState, Toast } from '../../types';
 
 // Not the file list: it shrinks as files are resolved, and the modal would come back.
-export const conflictKey = (c: ConflictState) => [c.kind, c.ours, c.theirs].join('\0');
+export const conflictKey = (c: ConflictState) => [c.kind, c.ours, c.theirs, c.step].join('\0');
 
 export function concludedToast(
   t: TFunction,

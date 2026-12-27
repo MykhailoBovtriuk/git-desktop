@@ -4,7 +4,13 @@ import { ConflictMarkersError } from '../../lib/repo-errors';
 
 type StagingSlice = Pick<
   RepoState,
-  'stageFiles' | 'unstageFiles' | 'stageHunk' | 'unstageHunk' | 'discardChanges' | 'commit'
+  | 'stageFiles'
+  | 'unstageFiles'
+  | 'stageHunk'
+  | 'unstageHunk'
+  | 'discardChanges'
+  | 'restoreToCommit'
+  | 'commit'
 >;
 
 // Another operation ending while the status loads makes the store drop it; with
@@ -50,6 +56,12 @@ export const createStagingSlice: RepoSlice<StagingSlice> = (_set, get) => ({
   discardChanges: async paths =>
     get().runOperation(async () => {
       await gitApi.discardChanges(paths);
+      await loadSettledStatus(get);
+    }),
+
+  restoreToCommit: async path =>
+    get().runOperation(async () => {
+      await gitApi.restoreToCommit(path);
       await loadSettledStatus(get);
     }),
 

@@ -74,6 +74,14 @@ describe('Footer', () => {
     );
   });
 
+  it('puts the project files to the left of the Git logo', () => {
+    setup();
+    render(<Footer />);
+    const [files, git] = screen.getAllByRole('button');
+    expect(files).toHaveAccessibleName('show');
+    expect(git).toHaveAccessibleName('hideSidebar');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });

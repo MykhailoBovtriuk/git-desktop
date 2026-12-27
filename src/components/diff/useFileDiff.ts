@@ -8,7 +8,10 @@ import { gitApi } from '../../api/git-api';
 import { useGitAction } from '../../hooks/use-git-action';
 import { parseDiff } from './parse-diff';
 import { buildHunkPatch } from '../../lib/build-patch';
+import { mayHaveGaps } from './diff-gaps';
+import { useOpenGaps } from './useOpenGaps';
 import type { FileDiff } from '../../types';
+import { absolutePathIn } from '../../lib/absolute-path';
 import { errorMessage } from '../../lib/error-message';
 
 export function useFileDiff() {
@@ -18,6 +21,7 @@ export function useFileDiff() {
     useShallow(s => ({ stageHunk: s.stageHunk, unstageHunk: s.unstageHunk })),
   );
   const epoch = useRepoStore(s => s.epoch);
+  const repoPath = useRepoStore(s => s.repoPath);
   const { selectedFile, selectedFileArea, selectedCommit, activeView } = useUiStore(
     useShallow(s => ({
       selectedFile: s.selectedFile,
@@ -38,7 +42,14 @@ export function useFileDiff() {
   );
   const useCommitContext = (activeView === 'history' || activeView === 'graph') && !!selectedCommit;
   const hasSelection = !!selectedFile && (useCommitContext || inChanges);
+  const conflicted = useRepoStore(
+    s =>
+      !useCommitContext &&
+      !isStaged &&
+      s.status.unstaged.some(f => f.path === selectedFile && f.status === 'U'),
+  );
   const [diffs, setDiffs] = useState<FileDiff[]>([]);
+  const [wholeDiffs, setWholeDiffs] = useState<FileDiff[]>([]);
   const [raw, setRaw] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +57,13 @@ export function useFileDiff() {
   const ignoreWhitespace = useSettingsStore(s => s.diffIgnoreWhitespace);
   // A hunk is staged by applying the diff on screen as a patch; with
   // whitespace left out it no longer matches the file, so staging waits.
-  const whitespaceBlocksStaging = inChanges && !useCommitContext && ignoreWhitespace;
-  const showHunkActions = inChanges && !useCommitContext && !ignoreWhitespace;
+  const stageable = inChanges && !useCommitContext && !conflicted;
+  const whitespaceBlocksStaging = stageable && ignoreWhitespace;
+  const showHunkActions = stageable && !ignoreWhitespace;
+
+  const { openGaps, toggleGap } = useOpenGaps(
+    [selectedFile, useCommitContext ? selectedCommit : isStaged].join('\0'),
+  );
 
   const handleHunk = (globalHunkIndex: number) =>
     runGitAction(
@@ -59,6 +75,7 @@ export function useFileDiff() {
     );
 
   useEffect(() => {
+    setWholeDiffs([]);
     if (!hasSelection) {
       setDiffs([]);
       setRaw('');
@@ -69,19 +86,22 @@ export function useFileDiff() {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    const load = (wholeFile: boolean) => {
+      if (useCommitContext && selectedCommit) {
+        return gitApi.getFileDiff(selectedCommit, selectedFile, ignoreWhitespace, wholeFile);
+      }
+      return isStaged
+        ? gitApi.getStagedDiff(selectedFile, ignoreWhitespace, wholeFile)
+        : gitApi.getWorkingDiff(selectedFile, ignoreWhitespace, wholeFile);
+    };
     (async () => {
+      let parsed: FileDiff[] = [];
       try {
-        let rawText = '';
-        if (useCommitContext && selectedCommit) {
-          rawText = await gitApi.getFileDiff(selectedCommit, selectedFile, ignoreWhitespace);
-        } else {
-          rawText = isStaged
-            ? await gitApi.getStagedDiff(selectedFile, ignoreWhitespace)
-            : await gitApi.getWorkingDiff(selectedFile, ignoreWhitespace);
-        }
+        const rawText = await load(false);
         if (!cancelled) {
+          parsed = parseDiff(rawText);
           setRaw(rawText);
-          setDiffs(parseDiff(rawText));
+          setDiffs(parsed);
         }
       } catch (err) {
         if (!cancelled) {
@@ -91,6 +111,13 @@ export function useFileDiff() {
         }
       } finally {
         if (!cancelled) setLoading(false);
+      }
+      if (!parsed.some(mayHaveGaps)) return;
+      try {
+        const whole = await load(true);
+        if (!cancelled) setWholeDiffs(parseDiff(whole));
+      } catch {
+        // The diff itself is on screen; its gaps just stay closed.
       }
     })();
     return () => {
@@ -108,10 +135,16 @@ export function useFileDiff() {
 
   return {
     selectedFile,
+    absolutePath:
+      selectedFile && !useCommitContext ? absolutePathIn(repoPath, selectedFile) : undefined,
     diffs,
+    wholeDiffs,
+    openGaps,
+    toggleGap,
     loading,
     error,
     hasSelection,
+    conflicted,
     isStaged,
     showHunkActions,
     whitespaceBlocksStaging,

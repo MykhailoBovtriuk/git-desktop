@@ -1,112 +1,165 @@
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   blockResult,
   displayLine,
+  insertPoints,
+  isResolved,
   presetOf,
   type ConflictSegment,
+  type InsertTarget,
+  type LineState,
   type Preset,
   type Side,
 } from '../../lib/merge-conflicts';
+import type { DiffLine } from '../../types';
+import { BlockEditor } from './BlockEditor';
+import { mergeGrid } from './mergeGrid';
+import { InsertLines } from './InsertLines';
 import { SideGutter, SideLines } from './SideLines';
 
 const display = (lines: string[]) => lines.map(displayLine).join('\n');
 
 interface ConflictRowProps {
   seg: ConflictSegment;
-  onPreset: (preset: Preset | null) => void;
-  onToggle: (side: Side, line: number) => void;
-  onDrop: (side: Side) => void;
-  onCustom: (text: string) => void;
+  renderContent: (line: DiffLine) => ReactNode;
+  onBoth: () => void;
+  onUndo: () => void;
+  onOrder: (preset: Preset) => void;
+  onLine: (side: Side, line: number, state: LineState) => void;
+  onSide: (side: Side, state: LineState) => void;
+  onCustom: (text: string | null) => void;
 }
 
-export function ConflictRow({ seg, onPreset, onToggle, onDrop, onCustom }: ConflictRowProps) {
+export function ConflictRow({
+  seg,
+  renderContent,
+  onBoth,
+  onUndo,
+  onOrder,
+  onLine,
+  onSide,
+  onCustom,
+}: ConflictRowProps) {
   const { t } = useTranslation('merge');
   const result = blockResult(seg);
   const preset = presetOf(seg);
   const bothChosen = preset === 'both' || preset === 'bothTheirsFirst';
   const editing = seg.custom !== null;
+  const resolved = isResolved(seg);
+  // A button that disappears under the pointer sends no mouseleave, so every press clears the aim itself.
+  const [aim, setAim] = useState<InsertTarget | null>(null);
+  const points = aim ? insertPoints(seg, aim) : [];
+  const sidesAt = (at: number) => points.filter(p => p.at === at).map(p => p.side);
   return (
-    <div className="flex items-stretch border-y border-surface0">
-      <SideLines seg={seg} side="ours" onToggle={onToggle} />
+    <div className={`${mergeGrid} border-y border-surface0`}>
+      <SideLines seg={seg} side="ours" onLine={onLine} onAim={setAim} />
       <SideGutter
+        seg={seg}
         side="ours"
-        active={preset === 'ours'}
         takeTitle={t('useCurrentBlock')}
         dropTitle={t('dropCurrentBlock')}
-        onTake={() => onPreset('ours')}
-        onDrop={() => onDrop('ours')}
+        onSide={onSide}
+        onAim={setAim}
       />
-      <div
-        className={`flex-1 min-w-0 flex flex-col ${result ? 'bg-green/10 text-text' : 'bg-red/15'}`}
-      >
-        <div className="flex justify-end gap-2 px-2 pt-0.5 font-sans text-[10px] text-subtext">
-          <button
-            className={`underline hover:text-text ${bothChosen ? 'text-text' : ''}`}
-            title={t('blockBothHint')}
-            onClick={() => onPreset('both')}
-          >
-            {t('blockBoth')}
-          </button>
+      <div className={`flex flex-col text-text ${resolved ? '' : 'bg-red/15'}`}>
+        <div
+          className={`flex justify-end gap-2 px-2 pt-0.5 font-sans text-[10px] text-subtext ${aim && aim !== 'both' ? 'invisible' : ''}`}
+        >
+          {seg.choice ? (
+            <button
+              className="hover:text-red"
+              title={t('undoBlockChoice')}
+              aria-label={t('undoBlockChoice')}
+              onClick={onUndo}
+            >
+              ✕
+            </button>
+          ) : (
+            <button
+              className="underline hover:text-text"
+              title={t('blockBothHint')}
+              onClick={() => {
+                setAim(null);
+                onBoth();
+              }}
+              onMouseEnter={() => setAim('both')}
+              onMouseLeave={() => setAim(null)}
+            >
+              {t('blockBoth')}
+            </button>
+          )}
           {bothChosen && (
             <button
               className="underline hover:text-text"
               title={t('blockSwap')}
-              onClick={() => onPreset(preset === 'both' ? 'bothTheirsFirst' : 'both')}
+              onClick={() => onOrder(preset === 'both' ? 'bothTheirsFirst' : 'both')}
             >
               ⇅
             </button>
           )}
-          {!editing && (
+          {editing ? (
+            <button
+              className="hover:text-text"
+              title={t('discardTyped')}
+              aria-label={t('discardTyped')}
+              onClick={() => onCustom(null)}
+            >
+              ↶
+            </button>
+          ) : (
             <button
               className="underline hover:text-text"
               title={t('blockEdit')}
-              onClick={() => onCustom(display(result ?? [...seg.ours, ...seg.theirs]))}
+              onClick={() =>
+                onCustom(display(resolved || result.length ? result : [...seg.ours, ...seg.theirs]))
+              }
             >
               ✎
             </button>
           )}
         </div>
         {editing ? (
-          <textarea
-            aria-label={t('blockEdit')}
-            className="mx-1 mb-1 px-2 py-1 bg-base text-text font-mono text-xs rounded outline-none focus:ring-1 focus:ring-blue resize-y"
-            rows={Math.max(2, (seg.custom?.length ?? 0) + 1)}
-            value={display(seg.custom ?? [])}
-            onChange={e => onCustom(e.target.value)}
-            autoFocus
+          <BlockEditor
+            text={display(seg.custom ?? [])}
+            renderContent={renderContent}
+            onChange={onCustom}
           />
-        ) : seg.picks ? (
-          <div className="pb-1">
-            {seg.picks.map(p => (
-              <div key={`${p.side}${p.line}`} className="group flex items-start hover:bg-surface1">
-                <pre className="flex-1 min-w-0 px-3 whitespace-pre-wrap">
-                  {displayLine(seg[p.side][p.line]) || ' '}
-                </pre>
-                <button
-                  type="button"
-                  title={t('removeLine')}
-                  aria-label={t('removeLine')}
-                  onClick={() => onToggle(p.side, p.line)}
-                  className="px-2 text-subtext opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
         ) : (
-          <span className="px-3 pb-1 text-red">{t('unresolvedHint')}</span>
+          <div className="pb-1">
+            {seg.picks.map((p, i) => (
+              <Fragment key={`${p.side}${p.line}`}>
+                <InsertLines sides={sidesAt(i)} />
+                <div className="group flex items-start hover:bg-surface1">
+                  <pre className="flex-1 min-w-0 px-3 whitespace-pre-wrap wrap-anywhere">
+                    {displayLine(seg[p.side][p.line]) || ' '}
+                  </pre>
+                  <button
+                    type="button"
+                    title={t('removeLine')}
+                    aria-label={t('removeLine')}
+                    onClick={() => onLine(p.side, p.line, 'dropped')}
+                    className="px-2 text-subtext opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </Fragment>
+            ))}
+            <InsertLines sides={sidesAt(seg.picks.length)} />
+            {!resolved && <p className="px-3 text-red">{t('unresolvedHint')}</p>}
+          </div>
         )}
       </div>
       <SideGutter
+        seg={seg}
         side="theirs"
-        active={preset === 'theirs'}
         takeTitle={t('useIncomingBlock')}
         dropTitle={t('dropIncomingBlock')}
-        onTake={() => onPreset('theirs')}
-        onDrop={() => onDrop('theirs')}
+        onSide={onSide}
+        onAim={setAim}
       />
-      <SideLines seg={seg} side="theirs" onToggle={onToggle} />
+      <SideLines seg={seg} side="theirs" onLine={onLine} onAim={setAim} />
     </div>
   );
 }

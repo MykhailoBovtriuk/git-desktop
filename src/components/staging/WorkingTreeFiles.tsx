@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useRepoStore } from '../../stores/repo-store';
+import { useFilesStore } from '../../stores/files-store';
 import { useUiStore } from '../../stores/ui-store';
 import { useGitAction } from '../../hooks/use-git-action';
-import { absolutePathIn } from '../../lib/absolute-path';
+import { useLeaveEdit } from '../files/useLeaveEdit';
 import { FileList } from './FileList';
 
 export function WorkingTreeFiles() {
   const { t } = useTranslation('staging');
   const runAction = useGitAction();
+  const leaveEdit = useLeaveEdit();
   const { status, repoPath, stageFiles, unstageFiles, discardChanges } = useRepoStore(
     useShallow(s => ({
       status: s.status,
@@ -18,20 +20,19 @@ export function WorkingTreeFiles() {
       discardChanges: s.discardChanges,
     })),
   );
-  const { selectedFile, selectedFileArea, setSelectedFile, confirmDanger, addToast } = useUiStore(
+  const { selectedFile, selectedFileArea, setSelectedFile, confirmDanger } = useUiStore(
     useShallow(s => ({
       selectedFile: s.selectedFile,
       selectedFileArea: s.selectedFileArea,
       setSelectedFile: s.setSelectedFile,
       confirmDanger: s.confirmDanger,
-      addToast: s.addToast,
     })),
   );
 
-  const copyPath = (path: string) => {
-    void navigator.clipboard
-      ?.writeText(absolutePathIn(repoPath, path))
-      .catch(() => addToast({ variant: 'error', title: t('copyPath'), message: t('copyFailed') }));
+  const openFile = async (path: string) => {
+    if (!repoPath || !(await leaveEdit(path))) return;
+    useFilesStore.getState().reveal(repoPath, path);
+    useUiStore.getState().toggleSidebar('files');
   };
 
   const unstagedPaths = status.unstaged.map(f => f.path);
@@ -71,7 +72,7 @@ export function WorkingTreeFiles() {
             staged={false}
             onStage={path => stage([path])}
             onDiscard={handleDiscard}
-            onCopyPath={copyPath}
+            onOpenFile={path => void openFile(path)}
             onSelect={path => setSelectedFile(path, 'unstaged')}
             selectedFile={selectedFileArea === 'unstaged' ? selectedFile : null}
           />
@@ -93,7 +94,7 @@ export function WorkingTreeFiles() {
             files={status.staged}
             staged={true}
             onUnstage={path => unstage([path])}
-            onCopyPath={copyPath}
+            onOpenFile={path => void openFile(path)}
             onSelect={path => setSelectedFile(path, 'staged')}
             selectedFile={selectedFileArea === 'staged' ? selectedFile : null}
           />

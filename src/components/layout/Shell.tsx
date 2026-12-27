@@ -17,6 +17,8 @@ import { CheckoutConflictModal } from '../checkout/CheckoutConflictModal';
 import { PullStrategyModal } from '../sync/PullStrategyModal';
 import { NewBranchModal } from '../branches/NewBranchModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { FilesPanel } from '../files/FilesPanel';
+import { FileViewer } from '../files/FileViewer';
 import { StashView } from '../stash/StashView';
 import { SettingsView } from '../settings/SettingsView';
 import { AboutView } from '../about/AboutView';
@@ -44,6 +46,8 @@ function MainContent() {
       return <CommitGraph />;
     case 'stash':
       return <StashView />;
+    case 'files':
+      return <FileViewer />;
     default:
       return <DiffViewer />;
   }
@@ -54,6 +58,7 @@ export function Shell() {
   const activeView = useUiStore(s => s.activeView);
   const showsOverlay = isOverlayView(activeView);
   const sidebarOpen = useUiStore(s => s.sidebarOpen);
+  const filesOpen = activeView === 'files';
 
   if (!repoPath) {
     return (
@@ -100,11 +105,16 @@ export function Shell() {
           <>
             {/* Hidden, not unmounted: the commit form keeps an unsent message
                 in local state. */}
-            <div className={sidebarOpen ? 'contents' : 'hidden'}>
+            <div className={sidebarOpen && !filesOpen ? 'contents' : 'hidden'}>
               <PanelBoundary>
                 <Sidebar />
               </PanelBoundary>
             </div>
+            {sidebarOpen && filesOpen && (
+              <PanelBoundary>
+                <FilesPanel />
+              </PanelBoundary>
+            )}
             <main className="flex-1 overflow-hidden">
               <PanelBoundary>
                 <MainContent />

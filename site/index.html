@@ -34,6 +34,18 @@
 
         --gutter: clamp(1.25rem, 5vw, 3rem);
         --lane: var(--surface1);
+
+        --rail-x: 14px;
+        --branch-x: 38px;
+        --rail-gutter: 4.5rem;
+      }
+
+      @media (max-width: 40rem) {
+        :root {
+          --rail-x: 6px;
+          --branch-x: 20px;
+          --rail-gutter: 2.1rem;
+        }
       }
 
       *,
@@ -69,7 +81,7 @@
       .wrap {
         position: relative;
         z-index: 1;
-        max-width: 61rem;
+        max-width: 76rem;
         margin: 0 auto;
         padding: 0 var(--gutter);
       }
@@ -122,16 +134,30 @@
         border-color: var(--surface1);
       }
 
+      @media (max-width: 40rem) {
+        .jump {
+          display: none;
+        }
+      }
+
       /* ── Hero ───────────────────────────────────────────────── */
       .hero {
-        padding: clamp(2.5rem, 9vw, 5.5rem) 0 clamp(2rem, 6vw, 3.5rem);
-        max-width: 60rem;
+        display: grid;
+        align-items: center;
+        gap: 2.5rem 3rem;
+        padding-top: clamp(2rem, 5vw, 3.5rem);
+      }
+
+      @media (min-width: 62rem) {
+        .hero {
+          grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+        }
       }
 
       .hero h1 {
         font-family: var(--mono);
-        font-size: clamp(2.6rem, 9vw, 4.5rem);
-        line-height: 0.95;
+        font-size: clamp(2.4rem, 4.6vw, 3.6rem);
+        line-height: 1;
         letter-spacing: -0.05em;
         font-weight: 700;
         margin: 0 0 1.25rem;
@@ -143,7 +169,7 @@
       }
 
       .lede {
-        font-size: clamp(1.05rem, 2.4vw, 1.3rem);
+        font-size: clamp(1.05rem, 1.6vw, 1.2rem);
         color: var(--subtext);
         margin: 0 0 2.25rem;
       }
@@ -211,10 +237,223 @@
         color: var(--text);
       }
 
+      /* ── The rail: one commit line from the hero to the downloads ── */
+      .rail {
+        --lane: var(--sky);
+        position: relative;
+        padding-left: var(--rail-gutter);
+        padding-bottom: clamp(4rem, 9vw, 7rem);
+      }
+
+      .rail::before {
+        content: '';
+        position: absolute;
+        left: calc(var(--rail-x) - 1px);
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--lane);
+        opacity: 0.45;
+      }
+
+      .dot {
+        position: absolute;
+        left: calc(var(--rail-x) - 6px);
+        top: 0.7rem;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--base);
+        border: 2px solid var(--lane);
+        box-shadow: 0 0 0 4px var(--base), 0 0 18px -2px var(--lane);
+      }
+
+      .rail h2 {
+        font-family: var(--mono);
+        font-size: clamp(1.5rem, 3vw, 2.1rem);
+        line-height: 1.15;
+        letter-spacing: -0.04em;
+        text-wrap: balance;
+        margin: 0 0 0.9rem;
+      }
+
+      .rail h2 + p {
+        max-width: 38rem;
+        font-size: 1.05rem;
+        color: var(--subtext);
+        margin: 0;
+      }
+
+      .shot {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--surface1);
+        border-radius: 10px;
+        box-shadow: 0 30px 60px -30px var(--crust);
+      }
+
+      /* A whole window is unreadable at phone width, so show a closer crop. */
+      @media (max-width: 40rem) {
+        .shot {
+          aspect-ratio: 1;
+          object-fit: cover;
+          object-position: var(--focus, 0) 0;
+        }
+      }
+
+      .split {
+        display: grid;
+        align-items: center;
+        gap: 2rem 3rem;
+      }
+
+      @media (min-width: 62rem) {
+        .split {
+          grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+        }
+      }
+
+      /* ── Conflicts: a branch leaves the rail and merges back ── */
+      .fork .shot {
+        margin-top: 2rem;
+      }
+
+      .branch {
+        position: absolute;
+        left: var(--rail-x);
+        top: 1.1rem;
+        bottom: clamp(2rem, 5vw, 4rem);
+        width: calc(var(--branch-x) - var(--rail-x));
+        display: flex;
+        flex-direction: column;
+        color: var(--green);
+        opacity: 0.6;
+      }
+
+      .branch svg {
+        display: block;
+        width: 100%;
+        height: 3.5rem;
+        overflow: visible;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+      }
+
+      .branch i {
+        flex: 1;
+        width: 2px;
+        margin-left: calc(100% - 1px);
+        background: currentColor;
+      }
+
+      .fork .dot.tip {
+        --lane: var(--green);
+        left: calc(var(--branch-x) - 6px);
+        top: 50%;
+      }
+
+      .fork .dot.merge {
+        top: auto;
+        bottom: calc(clamp(2rem, 5vw, 4rem) - 6px);
+      }
+
+      /* ── Screenshot switcher ────────────────────────────────── */
+      .switcher {
+        display: grid;
+        gap: 1.5rem 2.5rem;
+        margin-top: 2rem;
+      }
+
+      @media (min-width: 62rem) {
+        .switcher {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+        }
+      }
+
+      .tabs {
+        display: grid;
+        align-content: start;
+        gap: 0.4rem;
+      }
+
+      .tab {
+        font: inherit;
+        text-align: left;
+        color: var(--subtext);
+        background: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 0.8rem 1rem;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s, color 0.15s;
+      }
+
+      .tab b {
+        display: block;
+        font-family: var(--mono);
+        font-size: 0.98rem;
+      }
+
+      .tab span {
+        font-size: 0.9rem;
+      }
+
+      .tab:hover {
+        color: var(--text);
+      }
+
+      .tab[aria-selected='true'] {
+        background: var(--mantle);
+        border-color: var(--surface1);
+      }
+
+      .tab[aria-selected='true'] b {
+        color: var(--sky);
+      }
+
+      .screens {
+        display: grid;
+      }
+
+      .screen {
+        grid-area: 1 / 1;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.2s, visibility 0.2s;
+      }
+
+      .screen.on {
+        visibility: visible;
+        opacity: 1;
+      }
+
       /* ── Section frame ──────────────────────────────────────── */
       .section {
         padding: clamp(2.5rem, 7vw, 4rem) 0;
         border-top: 1px solid var(--surface0);
+      }
+
+      .rail-end {
+        position: relative;
+        padding-top: 0;
+        border-top: 0;
+      }
+
+      .rail-end::before {
+        content: '';
+        position: absolute;
+        left: calc(var(--rail-x) - 1px);
+        top: 0;
+        height: 4rem;
+        width: 2px;
+        background: var(--sky);
+        opacity: 0.45;
+      }
+
+      .rail-end .eyebrow {
+        padding-left: var(--rail-gutter);
       }
 
       .eyebrow {
@@ -235,7 +474,7 @@
 
       .node {
         position: relative;
-        padding: 0 0 2.25rem 2.6rem;
+        padding: 0 0 2.25rem var(--rail-gutter);
       }
 
       .node:last-child {
@@ -246,7 +485,7 @@
       .node::before {
         content: '';
         position: absolute;
-        left: 5px;
+        left: calc(var(--rail-x) - 1px);
         top: 0.55rem;
         bottom: 0;
         width: 2px;
@@ -264,7 +503,7 @@
       .node::after {
         content: '';
         position: absolute;
-        left: 0;
+        left: calc(var(--rail-x) - 6px);
         top: 0.35rem;
         width: 12px;
         height: 12px;
@@ -438,32 +677,79 @@
           git-desktop
         </span>
         <span class="spacer"></span>
+        <a class="ghost jump" href="#all-downloads">downloads</a>
         <a class="ghost" id="version-badge" href="https://github.com/MykhailoBovtriuk/git-desktop/releases">releases</a>
         <a class="ghost" href="https://github.com/MykhailoBovtriuk/git-desktop">source</a>
       </header>
 
       <main>
-        <section class="hero">
-          <h1>Read your history <em>as a graph.</em></h1>
-          <p class="lede">
-            A desktop Git client that shows branch topology, stages changes down to a single
-            hunk, and resolves conflicts side by side. Free, open source, no account.
-          </p>
+        <section class="rail hero">
+          <i class="dot" aria-hidden="true"></i>
+          <div>
+            <h1>Read your history <em>as a graph.</em></h1>
+            <p class="lede">
+              A desktop Git client that shows branch topology, stages changes down to a single
+              hunk, and resolves conflicts side by side. Free, open source, no account.
+            </p>
 
-          <div class="cta-row">
-            <a class="cta" id="primary-cta" href="https://github.com/MykhailoBovtriuk/git-desktop/releases">
-              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M7.25 1.5a.75.75 0 0 1 1.5 0v7.19l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V1.5Z" />
-                <path d="M2 10.75a.75.75 0 0 0-1.5 0v1.5A2.25 2.25 0 0 0 2.75 14.5h10.5A2.25 2.25 0 0 0 15.5 12.25v-1.5a.75.75 0 0 0-1.5 0v1.5a.75.75 0 0 1-.75.75H2.75a.75.75 0 0 1-.75-.75v-1.5Z" />
-              </svg>
-              <span id="primary-label">Download</span>
-            </a>
-            <span class="cta-meta" id="primary-meta">Requires <b>git</b> in your PATH</span>
+            <div class="cta-row">
+              <a class="cta" id="primary-cta" href="https://github.com/MykhailoBovtriuk/git-desktop/releases">
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M7.25 1.5a.75.75 0 0 1 1.5 0v7.19l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V1.5Z" />
+                  <path d="M2 10.75a.75.75 0 0 0-1.5 0v1.5A2.25 2.25 0 0 0 2.75 14.5h10.5A2.25 2.25 0 0 0 15.5 12.25v-1.5a.75.75 0 0 0-1.5 0v1.5a.75.75 0 0 1-.75.75H2.75a.75.75 0 0 1-.75-.75v-1.5Z" />
+                </svg>
+                <span id="primary-label">Download</span>
+              </a>
+              <span class="cta-meta" id="primary-meta">Requires <b>git</b> in your PATH</span>
+            </div>
+            <p class="alt-link" id="primary-alt"></p>
           </div>
-          <p class="alt-link" id="primary-alt"></p>
+          <img class="shot" src="assets/graph.webp" width="2080" height="1300" alt="The commit graph in Git Desktop: three coloured branches, merges, tags and branch names next to each commit" />
         </section>
 
-        <section class="section">
+        <section class="rail">
+          <i class="dot" aria-hidden="true"></i>
+          <div class="split">
+            <img class="shot" style="--focus: 100%" src="assets/diff.webp" width="2080" height="1300" loading="lazy" alt="A changed file with two hunks, each with its own Stage hunk button" />
+            <div>
+              <h2>Commit the part that's ready</h2>
+              <p>Every hunk has its own stage button. Put the finished change in this commit and leave the rest of the file for the next one.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="rail fork">
+          <div class="branch" aria-hidden="true">
+            <svg viewBox="0 0 24 56" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 0C0 28 24 28 24 56" /></svg>
+            <i></i>
+            <svg viewBox="0 0 24 56" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M24 0C24 28 0 28 0 56" /></svg>
+          </div>
+          <i class="dot" aria-hidden="true"></i>
+          <i class="dot tip" aria-hidden="true"></i>
+          <i class="dot merge" aria-hidden="true"></i>
+          <h2>See both sides of a conflict</h2>
+          <p>Your version is on the left, the incoming one on the right, and the result in the middle. Take a side, take both, pick single lines or type your own.</p>
+          <img class="shot" src="assets/conflict.webp" width="2400" height="1240" loading="lazy" alt="The conflict editor with three columns: current, result and incoming. One conflict is resolved, one is waiting" />
+        </section>
+
+        <section class="rail">
+          <i class="dot" aria-hidden="true"></i>
+          <h2>Stay in one window</h2>
+          <div class="switcher">
+            <div class="tabs" role="tablist" aria-label="More features" aria-orientation="vertical">
+              <button class="tab" role="tab" id="tab-terminal" aria-controls="screen-terminal" aria-selected="true"><b>Terminal</b><span>Your own shell, opened in the repository, next to the graph.</span></button>
+              <button class="tab" role="tab" id="tab-stash" aria-controls="screen-stash" aria-selected="false" tabindex="-1"><b>Stash</b><span>Look inside a stash before you apply, pop or drop it.</span></button>
+              <button class="tab" role="tab" id="tab-light" aria-controls="screen-light" aria-selected="false" tabindex="-1"><b>Light theme</b><span>Light, dark, or whatever your system uses.</span></button>
+            </div>
+            <div class="screens">
+              <div class="screen on" role="tabpanel" id="screen-terminal" aria-labelledby="tab-terminal"><img class="shot" style="--focus: 100%" src="assets/terminal.webp" width="2400" height="1500" loading="lazy" alt="A terminal panel with git status and git log beside the commit graph" /></div>
+              <div class="screen" role="tabpanel" id="screen-stash" aria-labelledby="tab-stash"><img class="shot" style="--focus: 100%" src="assets/stash.webp" width="2080" height="1300" loading="lazy" alt="A list of three stashes and the changes inside the selected one" /></div>
+              <div class="screen" role="tabpanel" id="screen-light" aria-labelledby="tab-light"><img class="shot" style="--focus: 60%" src="assets/light.webp" width="2400" height="1500" loading="lazy" alt="Commit history and a diff in the light theme" /></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section rail-end" id="all-downloads">
           <p class="eyebrow">All downloads</p>
           <ul class="graph" id="downloads"></ul>
         </section>
@@ -657,6 +943,30 @@
         }
       }
 
+      function setUpTabs() {
+        const tabs = [...document.querySelectorAll('[role="tab"]')];
+        const select = (tab) => {
+          for (const t of tabs) {
+            const on = t === tab;
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on);
+          }
+        };
+        for (const [i, tab] of tabs.entries()) {
+          tab.addEventListener('click', () => select(tab));
+          tab.addEventListener('keydown', (e) => {
+            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const next = tabs[(i + step + tabs.length) % tabs.length];
+            select(next);
+            next.focus();
+          });
+        }
+      }
+
+      setUpTabs();
       init();
     </script>
   </body>

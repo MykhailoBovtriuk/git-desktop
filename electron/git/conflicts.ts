@@ -67,6 +67,22 @@ async function refName(ctx: GitContext, rev: string): Promise<string> {
   return (await ctx.resolveRef(rev, '--short')) ?? rev;
 }
 
+const MAX_SUBJECT = 40;
+
+async function commitName(ctx: GitContext, rev: string): Promise<string> {
+  try {
+    const out = await ctx
+      .ensureRepo()
+      .raw(['log', '-1', '--no-show-signature', '--format=%h%x00%s', rev]);
+    const [hash, subject = ''] = out.trim().split('\0');
+    const chars = [...subject];
+    const short =
+      chars.length > MAX_SUBJECT ? `${chars.slice(0, MAX_SUBJECT).join('').trimEnd()}…` : subject;
+    if (hash) return short ? `${short} · ${hash}` : hash;
+  } catch {}
+  return rev;
+}
+
 async function currentName(ctx: GitContext): Promise<string> {
   try {
     const branch = (await ctx.ensureRepo().raw(['symbolic-ref', '--short', '-q', 'HEAD'])).trim();
@@ -103,14 +119,34 @@ async function sides(
     case 'merge':
       return { ours: await currentName(ctx), theirs: await refName(ctx, 'MERGE_HEAD') };
     case 'cherry-pick':
-      return { ours: await currentName(ctx), theirs: await refName(ctx, 'CHERRY_PICK_HEAD') };
+      return { ours: await currentName(ctx), theirs: await commitName(ctx, 'CHERRY_PICK_HEAD') };
     case 'revert':
-      return { ours: await currentName(ctx), theirs: await refName(ctx, 'REVERT_HEAD') };
+      return { ours: await currentName(ctx), theirs: await commitName(ctx, 'REVERT_HEAD') };
     case 'am':
       return { ours: await currentName(ctx), theirs: 'patch' };
     case 'stash':
       return { ours: await currentName(ctx), theirs: 'stash' };
   }
+}
+
+async function currentStep(ctx: GitContext, kind: ConflictKind): Promise<string | null> {
+  switch (kind) {
+    case 'rebase':
+      return ctx.resolveRef('REBASE_HEAD');
+    case 'cherry-pick':
+      return ctx.resolveRef('CHERRY_PICK_HEAD');
+    case 'revert':
+      return ctx.resolveRef('REVERT_HEAD');
+    case 'am':
+      return readGitFile(ctx, 'rebase-apply/next');
+    default:
+      return null;
+  }
+}
+
+async function describe(ctx: GitContext, kind: ConflictKind) {
+  const step = await currentStep(ctx, kind);
+  return { ...(await sides(ctx, kind)), ...(step && { step }) };
 }
 
 /** Stage 2 is our side, 3 theirs; a side missing from the index deleted the file. */
@@ -151,7 +187,7 @@ export async function getConflictState(ctx: GitContext): Promise<ConflictState |
   if (!stages.size) {
     const pending = await detectKind(ctx);
     if (!pending) return null;
-    const state: ConflictState = { kind: pending, files: [], ...(await sides(ctx, pending)) };
+    const state: ConflictState = { kind: pending, files: [], ...(await describe(ctx, pending)) };
     // A rebase also waits with nothing staged at an edit or break stop, where
     // nothing is to be skipped.
     if (pending !== 'merge' && pending !== 'rebase' && (await indexMatchesHead(ctx))) {
@@ -168,7 +204,7 @@ export async function getConflictState(ctx: GitContext): Promise<ConflictState |
     })),
   );
   const kind = (await detectKind(ctx)) ?? 'stash';
-  return { kind, files, ...(await sides(ctx, kind)) };
+  return { kind, files, ...(await describe(ctx, kind)) };
 }
 
 // git reports a stopped stash apply or pull on stdout with no stderr, which

@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { basenameFromPath } from '../../lib/basename';
 import type { FileStatus } from '../../types';
 import {
-  CheckIcon,
-  CopyIcon,
   IconButton,
   ListItem,
   StageIcon,
   UnstageIcon,
   DiscardIcon,
+  FileIcon,
   TruncatedText,
 } from '../../shared/ui';
 
@@ -19,7 +17,7 @@ interface FileListProps {
   onStage?: (path: string) => void;
   onUnstage?: (path: string) => void;
   onDiscard?: (path: string) => void;
-  onCopyPath?: (path: string) => void;
+  onOpenFile?: (path: string) => void;
   onSelect: (path: string) => void;
   selectedFile: string | null;
 }
@@ -40,22 +38,11 @@ export function FileList({
   onStage,
   onUnstage,
   onDiscard,
-  onCopyPath,
+  onOpenFile,
   onSelect,
   selectedFile,
 }: FileListProps) {
   const { t } = useTranslation('staging');
-  const [copiedPath, setCopiedPath] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-
-  const copy = (path: string) => {
-    onCopyPath?.(path);
-    setCopiedPath(path);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopiedPath(null), 1200);
-  };
 
   if (files.length === 0) return null;
 
@@ -83,15 +70,14 @@ export function FileList({
             </div>
 
             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              {onCopyPath && (
+              {onOpenFile && file.status !== 'D' && (
                 <IconButton
-                  icon={copiedPath === file.path ? CheckIcon : CopyIcon}
+                  icon={FileIcon}
                   size="sm"
-                  tint={copiedPath === file.path ? 'green' : 'subtext'}
-                  title={copiedPath === file.path ? t('copied') : t('copyPath')}
+                  title={t('openFile')}
                   onClick={e => {
                     e.stopPropagation();
-                    copy(file.path);
+                    onOpenFile(file.path);
                   }}
                 />
               )}
