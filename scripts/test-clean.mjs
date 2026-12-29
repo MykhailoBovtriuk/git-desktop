@@ -27,6 +27,7 @@ const result = spawnSync(
     'run',
     'tests/git-conflicts.test.ts',
     'tests/git-exclusive.test.ts',
+    'tests/git-files.test.ts',
     'tests/git-operations.test.ts',
     'tests/log/git-logger.test.ts',
     ...process.argv.slice(2),

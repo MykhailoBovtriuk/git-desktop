@@ -5,6 +5,9 @@ import path from 'path';
 import os from 'os';
 import { GitContext } from '../electron/git/context';
 import { listDir, previewFile, readCommitted } from '../electron/git/files';
+import { restoreToCommit } from '../electron/git/status';
+import { changedLines } from '../src/lib/changed-lines';
+import { toEditorText } from '../src/lib/editor-text';
 
 let repo: string;
 let git: GitContext;
@@ -92,6 +95,8 @@ describe('previewFile', () => {
 
 describe('readCommitted', () => {
   it('reads the last commit, also under the old name of a renamed file', async () => {
+    // Git for Windows turns this on, and then commits \r\n as \n.
+    execSync('git config core.autocrlf false', { cwd: repo });
     write('a.txt', 'one\r\ntwo\n\n');
     write('b.txt', 'long enough to be seen as a rename\n');
     execSync('git add . && git -c user.name=T -c user.email=t@t.t commit -qm x', { cwd: repo });
@@ -101,5 +106,25 @@ describe('readCommitted', () => {
     expect(await readCommitted(git, 'a.txt')).toBe('one\r\ntwo\n\n');
     expect(await readCommitted(git, 'c.txt')).toBe('long enough to be seen as a rename\n');
     expect(await readCommitted(git, 'new.txt')).toBeNull();
+  });
+
+  it('finds no changes, and restores \\r\\n, where git converts line endings', async () => {
+    execSync('git config core.autocrlf true', { cwd: repo });
+    write('a.txt', 'one\r\ntwo\r\n');
+    execSync('git add . && git -c user.name=T -c user.email=t@t.t commit -qm x', { cwd: repo });
+    const lines = (text: string) => toEditorText(text).split('\n');
+    const marked = async () => {
+      const file = await previewFile(git, 'a.txt');
+      const committed = await readCommitted(git, 'a.txt');
+      if (file.kind !== 'text' || committed === null) throw new Error('not text');
+      return [...changedLines(lines(committed), lines(file.content))];
+    };
+    expect(await readCommitted(git, 'a.txt')).toBe('one\ntwo\n');
+    expect(await marked()).toEqual([]);
+
+    write('a.txt', 'one\r\nTWO\r\n');
+    expect(await marked()).toEqual([1]);
+    await restoreToCommit(git, 'a.txt');
+    expect(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8')).toBe('one\r\ntwo\r\n');
   });
 });
