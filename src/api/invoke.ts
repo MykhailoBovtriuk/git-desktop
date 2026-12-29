@@ -9,5 +9,6 @@ export async function invoke<C extends IpcChannel>(
   if (result && typeof result === 'object' && 'error' in result) {
     throw Object.assign(new Error(result.error), result.logId ? { logId: result.logId } : {});
   }
+
   return result.data;
 }

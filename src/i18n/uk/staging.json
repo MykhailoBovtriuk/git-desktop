@@ -21,5 +21,6 @@
   "deleteUntrackedFile": "Видалити неіндексований файл",
   "untrackedFile": "Неіндексований (новий файл)",
   "noIdentity": "Git не знає, хто ви — коміти заблоковані.",
-  "noIdentityAction": "Задати ім'я та пошту"
+  "noIdentityAction": "Задати ім'я та пошту",
+  "openFile": "Відкрити у файлах проєкту"
 }

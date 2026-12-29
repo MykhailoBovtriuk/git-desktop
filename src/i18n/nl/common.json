@@ -19,6 +19,7 @@
   "info": "Info",
   "hideSidebar": "Zijbalk verbergen ({{shortcut}})",
   "showSidebar": "Zijbalk tonen ({{shortcut}})",
+  "showGitPanel": "Git-paneel tonen",
   "loadMoreFailed": "Kon niet meer commits laden",
   "panelFailed": "Dit deel van het venster kon niet worden weergegeven",
   "retry": "Opnieuw proberen",

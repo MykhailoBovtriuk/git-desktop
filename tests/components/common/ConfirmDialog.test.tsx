@@ -35,6 +35,22 @@ describe('ConfirmDialog', () => {
     expect(useUiStore.getState().confirmRequest).toBeNull();
   });
 
+  it('offers a third way out, which is not a yes', async () => {
+    render(<ConfirmDialog />);
+    const onChoose = vi.fn();
+    const promise = useUiStore.getState().requestConfirm({
+      title: 'T',
+      message: 'M',
+      confirmLabel: 'Discard',
+      alternative: { label: 'Save', onChoose },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await expect(promise).resolves.toBe(false);
+    expect(onChoose).toHaveBeenCalledOnce();
+    expect(useUiStore.getState().confirmRequest).toBeNull();
+  });
+
   it('resolves false on cancel', async () => {
     render(<ConfirmDialog />);
     const promise = useUiStore.getState().requestConfirm({

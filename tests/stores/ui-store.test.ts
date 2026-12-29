@@ -157,3 +157,46 @@ describe('overlay views', () => {
     expect(useUiStore.getState().sidebarOpen).toBe(true);
   });
 });
+
+describe('project files in the sidebar', () => {
+  const ui = () => useUiStore.getState();
+  beforeEach(() => {
+    useUiStore.setState({
+      activeView: 'history',
+      previousView: 'changes',
+      gitView: 'changes',
+      sidebarOpen: true,
+    });
+  });
+
+  it('each icon opens its own panel, and hides it when already open', () => {
+    ui().toggleSidebar('files');
+    expect(ui()).toMatchObject({ activeView: 'files', sidebarOpen: true });
+    ui().toggleSidebar('files');
+    expect(ui()).toMatchObject({ activeView: 'files', sidebarOpen: false });
+    ui().toggleSidebar('git');
+    expect(ui()).toMatchObject({ activeView: 'history', sidebarOpen: true });
+  });
+
+  it('the shortcut toggles whichever panel is open', () => {
+    ui().toggleSidebar('files');
+    ui().toggleSidebar();
+    expect(ui()).toMatchObject({ activeView: 'files', sidebarOpen: false });
+  });
+
+  it('works from Settings and returns to the view before them', () => {
+    ui().openOverlayView('settings');
+    ui().toggleSidebar('files');
+    expect(ui().activeView).toBe('files');
+    ui().openOverlayView('settings');
+    ui().toggleSidebar('git');
+    expect(ui().activeView).toBe('history');
+  });
+
+  it('does not come back to a merge editor whose conflict may be over', () => {
+    ui().setActiveView('merge-editor');
+    ui().toggleSidebar('files');
+    ui().toggleSidebar('git');
+    expect(ui().activeView).toBe('changes');
+  });
+});

@@ -30,6 +30,13 @@ export function registerStagingHandlers(ctx: GitContext) {
     }),
   );
 
+  handle('git:restore-to-commit', (_e, filePath: unknown) =>
+    wrapWrite('discard', ctx, filePath, async repo => {
+      assertString(filePath, 'filePath');
+      return status.restoreToCommit(repo, filePath);
+    }),
+  );
+
   handle('git:commit', (_e, message: unknown) =>
     wrapWrite('commit', ctx, message, async repo => {
       assertString(message, 'message');

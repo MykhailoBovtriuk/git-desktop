@@ -7,15 +7,21 @@ import { gitApi } from '../../api/git-api';
 import { useBusy } from '../../hooks/use-busy';
 import { useGitAction } from '../../hooks/use-git-action';
 import {
-  dropSide as dropSegSide,
+  choosePreset,
+  fileChoice,
   isResolved,
   keepsBothUntouched,
   parseConflicts,
   rebuild,
-  toggleLine as toggleSegLine,
+  resetBlock,
+  undoChoice,
+  undoFileChoice,
   withCustomText,
+  withLine,
   withPreset,
+  withSide,
   type ConflictSegment,
+  type LineState,
   type Preset,
   type Segment,
   type Side,
@@ -28,7 +34,7 @@ import { concludedToast } from './useConflictActions';
 export type WholeFileReason =
   'binary' | 'deletedOurs' | 'deletedTheirs' | 'deletedBoth' | 'noMarkers';
 
-function wholeFileReason(file: ConflictFile, segs: Segment[] | undefined): WholeFileReason | null {
+export function wholeFileReason(file: ConflictFile, segs?: Segment[]): WholeFileReason | null {
   if (!file.hasOurs && !file.hasTheirs) return 'deletedBoth';
   if (!file.hasOurs) return 'deletedOurs';
   if (!file.hasTheirs) return 'deletedTheirs';
@@ -102,22 +108,26 @@ export function useMergeEditor() {
       ),
     }));
   };
-  const setPreset = (idx: number, preset: Preset | null) =>
-    updateBlock(idx, s => withPreset(s, preset));
-  const toggleLine = (idx: number, side: Side, line: number) =>
-    updateBlock(idx, s => toggleSegLine(s, side, line));
-  const dropSide = (idx: number, side: Side) => updateBlock(idx, s => dropSegSide(s, side));
-  const setCustom = (idx: number, text: string) => updateBlock(idx, s => withCustomText(s, text));
+  const chooseBoth = (idx: number) => updateBlock(idx, s => choosePreset(s, 'both', 'block'));
+  const undoBlock = (idx: number) => updateBlock(idx, undoChoice);
+  const setOrder = (idx: number, preset: Preset) => updateBlock(idx, s => withPreset(s, preset));
+  const setLine = (idx: number, side: Side, line: number, state: LineState) =>
+    updateBlock(idx, s => withLine(s, side, line, state));
+  const setSide = (idx: number, side: Side, state: LineState) =>
+    updateBlock(idx, s => withSide(s, side, state));
+  const setCustom = (idx: number, text: string | null) =>
+    updateBlock(idx, s => withCustomText(s, text));
 
-  const setAll = (preset: Preset | null) => {
+  const updateAll = (fn: (s: ConflictSegment) => ConflictSegment) => {
     if (!activeMergeFile) return;
     setSegsByFile(m => ({
       ...m,
-      [activeMergeFile]: m[activeMergeFile].map(s =>
-        s.type === 'conflict' ? withPreset(s, preset) : s,
-      ),
+      [activeMergeFile]: m[activeMergeFile].map(s => (s.type === 'conflict' ? fn(s) : s)),
     }));
   };
+  const chooseAll = (preset: Preset) => updateAll(s => choosePreset(s, preset, 'file'));
+  const undoAll = () => updateAll(undoFileChoice);
+  const resetAll = () => updateAll(resetBlock);
 
   const conclude = async () => {
     if (!session) return;
@@ -227,11 +237,16 @@ export function useMergeEditor() {
     saveDisabled,
     autoCommit,
     toggleAutoCommit,
-    setPreset,
-    toggleLine,
-    dropSide,
+    chooseBoth,
+    undoBlock,
+    setOrder,
+    setLine,
+    setSide,
     setCustom,
-    setAll,
+    allChoice: fileChoice(segs),
+    chooseAll,
+    undoAll,
+    resetAll,
     handleMarkResolved,
     handleKeep,
     handleAbort,

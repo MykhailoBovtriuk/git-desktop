@@ -32,20 +32,26 @@ export function MergeEditor() {
           onKeep={m.handleKeep}
         />
       ) : (
-        <>
-          <MergeColumnHeaders
-            oursLabel={t(`${k}.ours`, { name: ours })}
-            theirsLabel={t(`${k}.theirs`, { name: theirs })}
-            onAll={m.setAll}
-          />
-          <MergeBody
-            segs={m.segs}
-            setPreset={m.setPreset}
-            toggleLine={m.toggleLine}
-            dropSide={m.dropSide}
-            setCustom={m.setCustom}
-          />
-        </>
+        <MergeBody
+          header={
+            <MergeColumnHeaders
+              oursLabel={t(`${k}.ours`, { name: ours })}
+              theirsLabel={t(`${k}.theirs`, { name: theirs })}
+              choice={m.allChoice}
+              onChoose={m.chooseAll}
+              onUndo={m.undoAll}
+              onReset={m.resetAll}
+            />
+          }
+          path={m.activeMergeFile}
+          segs={m.segs}
+          chooseBoth={m.chooseBoth}
+          undoBlock={m.undoBlock}
+          setOrder={m.setOrder}
+          setLine={m.setLine}
+          setSide={m.setSide}
+          setCustom={m.setCustom}
+        />
       )}
       <MergeFooter
         progress={t(`${k}.subtitle`, { ours, theirs })}

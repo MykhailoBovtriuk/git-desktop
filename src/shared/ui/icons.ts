@@ -16,6 +16,9 @@ export {
   FiTrash2 as TrashIcon,
   FiDownload as DownloadIcon,
   FiFileText as LogsIcon,
+  FiFile as FileIcon,
+  FiEdit2 as EditIcon,
+  FiFolder as FolderIcon,
   FiTerminal as TerminalIcon,
   FiSliders as GeneralIcon,
   FiGitBranch as GitBranchIcon,
@@ -29,3 +32,4 @@ export {
 } from 'react-icons/fi';
 
 export { SiGit as GitLogoIcon } from 'react-icons/si';
+export { BsFillFolderFill as FolderFillIcon } from 'react-icons/bs';

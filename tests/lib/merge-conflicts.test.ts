@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   blockResult,
+  insertPoints,
   parseConflicts,
   rebuild,
-  dropSide,
+  isResolved,
   presetOf,
-  toggleLine,
+  sideState,
   withCustomText,
+  withLine,
   withPreset,
+  withSide,
   type ConflictSegment,
   type Segment,
 } from '../../src/lib/merge-conflicts';
@@ -31,7 +34,8 @@ describe('parseConflicts', () => {
     expect(conflictOf(segs)).toMatchObject({
       ours: ['mine'],
       theirs: ['theirs'],
-      picks: null,
+      picks: [],
+      dropped: [],
       custom: null,
     });
     expect(segs[2]).toMatchObject({ type: 'common', lines: ['after'] });
@@ -120,25 +124,76 @@ describe('mixing a block', () => {
       ['<<<<<<< HEAD', ...ours, '=======', ...theirs, '>>>>>>> f'].join('\n'),
     )[0] as ConflictSegment;
 
-  it('takes picked lines from both sides in the order they were clicked', () => {
+  it('takes lines from both sides in the order they were clicked', () => {
     let s = block(['a1', 'a2'], ['b1', 'b2']);
-    s = toggleLine(s, 'theirs', 0);
-    s = toggleLine(s, 'ours', 1);
-    s = toggleLine(s, 'theirs', 1);
+    s = withLine(s, 'theirs', 0, 'taken');
+    s = withLine(s, 'ours', 1, 'taken');
+    s = withLine(s, 'theirs', 1, 'taken');
     expect(blockResult(s)).toEqual(['b1', 'a2', 'b2']);
+    expect(isResolved(s)).toBe(false);
+    expect(isResolved(withLine(s, 'ours', 0, 'dropped'))).toBe(true);
   });
 
-  it('a second click takes the line out again', () => {
-    let s = block(['a1'], ['b1']);
-    s = toggleLine(s, 'ours', 0);
-    s = toggleLine(s, 'theirs', 0);
-    s = toggleLine(s, 'ours', 0);
-    expect(blockResult(s)).toEqual(['b1']);
+  it('stays unresolved, markers included, until both sides are decided', () => {
+    const taken = withSide(block(['a'], ['b']), 'ours', 'taken');
+    expect(isResolved(taken)).toBe(false);
+    expect(rebuild([taken])).toBe('<<<<<<< HEAD\na\n=======\nb\n>>>>>>> f');
+    expect(rebuild([withSide(taken, 'theirs', 'dropped')])).toBe('a');
   });
 
-  it('starts from the side already chosen when a line is clicked', () => {
-    const s = toggleLine(withPreset(block(['a1', 'a2'], ['b1']), 'ours'), 'ours', 0);
-    expect(blockResult(s)).toEqual(['a2']);
+  it('taking both sides keeps them in the order they were taken', () => {
+    const s = withSide(withSide(block(['a'], ['b']), 'theirs', 'taken'), 'ours', 'taken');
+    expect(blockResult(s)).toEqual(['b', 'a']);
+    expect(presetOf(s)).toBe('bothTheirsFirst');
+  });
+
+  it.each(['taken', 'dropped'] as const)('stepping back from %s reopens only that side', state => {
+    const decided = withSide(withSide(block(['a'], ['b']), 'theirs', 'taken'), 'ours', state);
+    const s = withSide(decided, 'ours', 'open');
+    expect(sideState(s, 'ours')).toBe('open');
+    expect(sideState(s, 'theirs')).toBe('taken');
+    expect(blockResult(s)).toEqual(['b']);
+  });
+
+  it('a side goes in after whatever is already taken', () => {
+    const s = block(['a1', 'a2'], ['b']);
+    expect(insertPoints(s, 'ours')).toEqual([{ side: 'ours', at: 0 }]);
+    expect(insertPoints(withSide(s, 'theirs', 'taken'), 'ours')).toEqual([{ side: 'ours', at: 1 }]);
+    expect(insertPoints(withSide(s, 'ours', 'taken'), 'theirs')).toEqual([
+      { side: 'theirs', at: 2 },
+    ]);
+  });
+
+  it('keeping both puts each missing part in its place, current first', () => {
+    const s = block(['a1', 'a2'], ['b1', 'b2']);
+    expect(insertPoints(s, 'both')).toEqual([
+      { side: 'ours', at: 0 },
+      { side: 'theirs', at: 0 },
+    ]);
+    expect(insertPoints(withSide(s, 'theirs', 'taken'), 'both')).toEqual([{ side: 'ours', at: 0 }]);
+    expect(insertPoints(withLine(s, 'theirs', 1, 'taken'), 'both')).toEqual([
+      { side: 'ours', at: 0 },
+      { side: 'theirs', at: 0 },
+    ]);
+    expect(insertPoints(withPreset(s, 'both'), 'both')).toEqual([]);
+  });
+
+  it('dropping a side neither takes nor decides the other one', () => {
+    const s = withSide(block(['a'], ['b']), 'ours', 'dropped');
+    expect(blockResult(s)).toEqual([]);
+    expect(sideState(s, 'theirs')).toBe('open');
+  });
+
+  it('deciding a side leaves lines already decided as they are', () => {
+    const s = withLine(block(['a1', 'a2'], ['b']), 'ours', 0, 'dropped');
+    expect(sideState(s, 'ours')).toBe('open');
+    const taken = withSide(s, 'ours', 'taken');
+    expect(blockResult(taken)).toEqual(['a2']);
+    expect(sideState(taken, 'ours')).toBe('mixed');
+  });
+
+  it('a side without lines needs no decision', () => {
+    expect(isResolved(withSide(block([], ['b']), 'theirs', 'dropped'))).toBe(true);
   });
 
   it('keeps both sides in either order', () => {
@@ -153,31 +208,24 @@ describe('mixing a block', () => {
     expect(rebuild([{ type: 'common', lines: ['top\r'] }, s])).toBe('top\r\nx\r\ny\r');
   });
 
-  it('dropping a side keeps the picked lines of the other side', () => {
-    let s = block(['a1', 'a2'], ['b1', 'b2']);
-    s = toggleLine(toggleLine(s, 'ours', 0), 'theirs', 1);
-    expect(blockResult(dropSide(s, 'ours'))).toEqual(['b2']);
-  });
-
-  it('dropping a side of a typed block replaces the text with the other side', () => {
-    const s = withCustomText(block(['a'], ['b']), 'typed');
-    expect(blockResult(dropSide(s, 'ours'))).toEqual(['b']);
-  });
-
-  it('dropping a side of an unresolved block leaves the other side', () => {
-    expect(blockResult(dropSide(block(['a'], ['b']), 'theirs'))).toEqual(['a']);
+  it('discarding typed text brings the earlier choices back', () => {
+    const before = withSide(block(['a'], ['b']), 'ours', 'taken');
+    const typed = withCustomText(before, 'typed');
+    expect(isResolved(typed)).toBe(true);
+    expect(withCustomText(typed, null)).toEqual(before);
   });
 
   it('dropping both sides leaves the block empty', () => {
-    const s = dropSide(dropSide(withPreset(block(['a'], ['b']), 'both'), 'ours'), 'theirs');
+    const s = withSide(withSide(block(['a'], ['b']), 'ours', 'dropped'), 'theirs', 'dropped');
+    expect(isResolved(s)).toBe(true);
     expect(blockResult(s)).toEqual([]);
   });
 
   it('names the whole-block choice the picks amount to', () => {
     const s = block(['a'], ['b']);
     expect(presetOf(withPreset(s, 'bothTheirsFirst'))).toBe('bothTheirsFirst');
-    expect(presetOf(toggleLine(withPreset(s, 'both'), 'theirs', 0))).toBe('ours');
-    expect(presetOf(toggleLine(s, 'theirs', 0))).toBe('theirs');
+    expect(presetOf(withLine(withPreset(s, 'both'), 'theirs', 0, 'dropped'))).toBe('ours');
+    expect(presetOf(withLine(s, 'theirs', 0, 'taken'))).toBeNull();
     expect(presetOf(s)).toBeNull();
   });
 

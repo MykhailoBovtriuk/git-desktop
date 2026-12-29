@@ -6,6 +6,7 @@ export type ActiveView =
   | 'merge-editor'
   | 'stash'
   | 'stash-create'
+  | 'files'
   | 'settings'
   | 'about';
 

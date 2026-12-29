@@ -1,5 +1,6 @@
 import type { Commit } from '../../src/types';
 import { GitContext, EMPTY_TREE } from './context';
+import { diffArgs } from './diff-args';
 
 export async function getLog(ctx: GitContext, limit: number, offset: number): Promise<Commit[]> {
   const git = ctx.ensureRepo();
@@ -78,7 +79,10 @@ export async function getFileDiff(
   hash: string,
   filePath: string,
   ignoreWhitespace = false,
+  wholeFile = false,
 ): Promise<string> {
   const range = await commitRange(ctx, hash);
-  return ctx.ensureRepo().diff([...(ignoreWhitespace ? ['-w'] : []), ...range, '--', filePath]);
+  return ctx
+    .ensureRepo()
+    .diff([...diffArgs(ignoreWhitespace, wholeFile), ...range, '--', filePath]);
 }

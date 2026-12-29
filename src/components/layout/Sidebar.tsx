@@ -13,7 +13,12 @@ export function Sidebar() {
     useShallow(s => ({ status: s.status, stashes: s.stashes })),
   );
   const { activeView, setActiveView } = useUiStore(
-    useShallow(s => ({ activeView: s.activeView, setActiveView: s.setActiveView })),
+    useShallow(s => ({
+      // Hidden behind the project files, it keeps its open section: a closed
+      // one unmounts, and an unsent commit message with it.
+      activeView: s.activeView === 'files' ? s.gitView : s.activeView,
+      setActiveView: s.setActiveView,
+    })),
   );
 
   const { width, startResize } = useResizableWidth('sidebar-width', 224, 480);

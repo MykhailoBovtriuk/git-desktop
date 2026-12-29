@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { readSession, writeSession } from '../lib/session';
 import type { ActiveView, OverlayView, Toast, ToastVariant } from '../types';
 
 type SelectedFileArea = 'staged' | 'unstaged' | 'commit';
@@ -6,6 +7,7 @@ export type SettingsCategory =
   'general' | 'accounts' | 'git' | 'diff' | 'terminal' | 'logs' | 'updates';
 
 export type RightPanelTab = 'logs' | 'terminal';
+export type SidebarPanel = 'git' | 'files';
 
 const OVERLAY_VIEWS = new Set<ActiveView>(['settings', 'about']);
 export const isOverlayView = (view: ActiveView): boolean => OVERLAY_VIEWS.has(view);
@@ -15,11 +17,15 @@ interface ConfirmOptions {
   message: string;
   confirmLabel: string;
   danger?: boolean;
+  /** A third way out; the request itself then resolves to false. */
+  alternative?: { label: string; onChoose: () => void };
 }
 
 interface UiState {
   activeView: ActiveView;
   previousView: ActiveView;
+  /** Where the Git icon returns to from the project files. */
+  gitView: ActiveView;
   selectedCommit: string | null;
   selectedFile: string | null;
   selectedFileArea: SelectedFileArea | null;
@@ -43,7 +49,7 @@ interface UiState {
   setSettingsCategory: (category: SettingsCategory) => void;
   openSettings: (category?: SettingsCategory) => void;
   sidebarOpen: boolean;
-  toggleSidebar: () => void;
+  toggleSidebar: (panel?: SidebarPanel) => void;
   toggleRightPanel: (tab: RightPanelTab) => void;
   openRightPanel: (tab: RightPanelTab) => void;
   closeRightPanel: () => void;
@@ -74,9 +80,12 @@ interface UiState {
   resolveConfirm: (ok: boolean) => void;
 }
 
+const FILES_OPEN_KEY = 'git-desktop-files-open';
+
 export const useUiStore = create<UiState>()((set, get) => ({
-  activeView: 'changes',
+  activeView: readSession<boolean>(FILES_OPEN_KEY) ? 'files' : 'changes',
   previousView: 'changes',
+  gitView: 'changes',
   selectedCommit: null,
   selectedFile: null,
   selectedFileArea: null,
@@ -109,12 +118,23 @@ export const useUiStore = create<UiState>()((set, get) => ({
   closeNewBranch: () => set({ newBranchOpen: false }),
   openConnection: () => set({ connectionOpen: true }),
   closeConnection: () => set({ connectionOpen: false }),
-  toggleSidebar: () =>
-    set(s =>
-      isOverlayView(s.activeView)
-        ? { activeView: s.previousView, sidebarOpen: true }
-        : { sidebarOpen: !s.sidebarOpen },
-    ),
+  toggleSidebar: panel =>
+    set(s => {
+      const overlay = isOverlayView(s.activeView);
+      const view = overlay ? s.previousView : s.activeView;
+      const shown: SidebarPanel = view === 'files' ? 'files' : 'git';
+      const target = panel ?? shown;
+      if (target === shown) {
+        return overlay ? { activeView: view, sidebarOpen: true } : { sidebarOpen: !s.sidebarOpen };
+      }
+      if (target === 'git') return { activeView: s.gitView, sidebarOpen: true };
+      return {
+        activeView: 'files',
+        // The conflict may be over by the time the user is back.
+        gitView: view === 'merge-editor' ? 'changes' : view,
+        sidebarOpen: true,
+      };
+    }),
   toggleRightPanel: tab =>
     set(s => ({
       rightPanel: s.rightPanel === tab ? null : tab,
@@ -154,3 +174,9 @@ export const useUiStore = create<UiState>()((set, get) => ({
     request.resolve(ok);
   },
 }));
+
+// The window reloads by itself in development, when the repository open in it is
+// the one Vite serves: saving a file there must not throw the user back to Git.
+useUiStore.subscribe((s, prev) => {
+  if (s.activeView !== prev.activeView) writeSession(FILES_OPEN_KEY, s.activeView === 'files');
+});

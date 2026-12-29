@@ -9,6 +9,10 @@ import { errorMessage } from '../../lib/error-message';
 import { parseDiff } from '../diff/parse-diff';
 import { StashList } from './StashList';
 import { RawDiff } from './RawDiff';
+import { DiffFile } from '../diff/DiffFile';
+import { mayHaveGaps } from '../diff/diff-gaps';
+import { useDiffHighlighter } from '../diff/useDiffHighlighter';
+import { useOpenGaps } from '../diff/useOpenGaps';
 import { FilePathList, ResizeHandle } from '../../shared/ui';
 import { useResizableWidth } from '../../hooks/use-resizable-width';
 import type { FileDiff, StashEntry } from '../../types';
@@ -36,7 +40,11 @@ export function StashView() {
   );
   const [rawDiff, setRawDiff] = useState('');
   const [files, setFiles] = useState<FileDiff[]>([]);
+  const [wholeDiffs, setWholeDiffs] = useState<FileDiff[]>([]);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const selectedDiff = files.find(f => f.path === selectedFile);
+  const renderContent = useDiffHighlighter(selectedFile);
+  const { openGaps, toggleGap } = useOpenGaps([selectedStash, selectedFile].join('\0'));
   const [diffError, setDiffError] = useState<string | null>(null);
 
   const stashesColumn = useResizableWidth('stash-list-width', 224, 560, 256);
@@ -72,6 +80,7 @@ export function StashView() {
   }, [stashes, selectedStash, setSelectedStash]);
 
   useEffect(() => {
+    setWholeDiffs([]);
     if (selectedStash === null) {
       setRawDiff('');
       setFiles([]);
@@ -88,6 +97,12 @@ export function StashView() {
         const parsed = parseDiff(d);
         setFiles(parsed);
         setSelectedFile(parsed[0]?.path ?? null);
+        if (!parsed.some(mayHaveGaps)) return;
+        // Without it the diff is still on screen; its gaps just stay closed.
+        gitApi.getStashDiff(selectedStash, true).then(
+          whole => !cancelled && setWholeDiffs(parseDiff(whole)),
+          () => {},
+        );
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -167,8 +182,19 @@ export function StashView() {
               label={t('common:resizeFileList')}
               onMouseDown={filesColumn.startResize}
             />
-            <div className="flex-1 overflow-hidden">
-              <RawDiff raw={selectedFile ? extractFileDiff(rawDiff, selectedFile) : ''} />
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {selectedDiff?.hunks.length ? (
+                <DiffFile
+                  key={selectedDiff.path}
+                  diff={selectedDiff}
+                  wholeDiffs={wholeDiffs}
+                  openGaps={openGaps}
+                  onToggleGap={toggleGap}
+                  renderContent={renderContent}
+                />
+              ) : (
+                <RawDiff raw={selectedFile ? extractFileDiff(rawDiff, selectedFile) : ''} />
+              )}
             </div>
           </>
         ) : (

@@ -2,16 +2,22 @@ import { useTranslation } from 'react-i18next';
 import { useFileDiff } from './useFileDiff';
 import { useDiffHighlighter } from './useDiffHighlighter';
 import { DiffFile } from './DiffFile';
+import { ConflictNotice } from './ConflictNotice';
 import { EmptyState } from '../../shared/ui';
 
 export function DiffViewer() {
   const { t } = useTranslation('diff');
   const {
     selectedFile,
+    absolutePath,
     diffs,
+    wholeDiffs,
+    openGaps,
+    toggleGap,
     loading,
     error,
     hasSelection,
+    conflicted,
     isStaged,
     showHunkActions,
     whitespaceBlocksStaging,
@@ -29,7 +35,7 @@ export function DiffViewer() {
       </div>
     );
   }
-  if (diffs.length === 0) return <EmptyState>{t('noDiffToDisplay')}</EmptyState>;
+  if (diffs.length === 0 && !conflicted) return <EmptyState>{t('noDiffToDisplay')}</EmptyState>;
 
   const hunkOffsets = diffs.reduce<number[]>((acc, _d, i) => {
     acc[i] = i === 0 ? 0 : acc[i - 1] + diffs[i - 1].hunks.length;
@@ -38,10 +44,16 @@ export function DiffViewer() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      {conflicted && selectedFile && <ConflictNotice path={selectedFile} />}
+      {diffs.length === 0 && <EmptyState>{t('noDiffToDisplay')}</EmptyState>}
       {diffs.map((diff, di) => (
         <DiffFile
           key={diff.path}
           diff={diff}
+          absolutePath={absolutePath}
+          wholeDiffs={wholeDiffs}
+          openGaps={openGaps}
+          onToggleGap={toggleGap}
           baseHunkIndex={hunkOffsets[di]}
           showHunkActions={showHunkActions}
           whitespaceBlocksStaging={whitespaceBlocksStaging}

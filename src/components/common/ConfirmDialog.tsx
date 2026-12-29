@@ -11,22 +11,31 @@ export function ConfirmDialog() {
 
   if (!confirmRequest) return null;
 
+  const { danger, alternative } = confirmRequest;
+
   return (
     <Modal
       title={confirmRequest.title}
-      titleVariant={confirmRequest.danger ? 'danger' : 'default'}
+      titleVariant={danger && !alternative ? 'danger' : 'default'}
       onClose={() => resolveConfirm(false)}
       footer={
         <>
           <Button variant="secondary" onClick={() => resolveConfirm(false)}>
             {t('common:cancel')}
           </Button>
-          <Button
-            variant={confirmRequest.danger ? 'danger' : 'primary'}
-            onClick={() => resolveConfirm(true)}
-          >
+          <Button variant={danger ? 'danger' : 'primary'} onClick={() => resolveConfirm(true)}>
             {confirmRequest.confirmLabel}
           </Button>
+          {alternative && (
+            <Button
+              onClick={() => {
+                alternative.onChoose();
+                resolveConfirm(false);
+              }}
+            >
+              {alternative.label}
+            </Button>
+          )}
         </>
       }
     >

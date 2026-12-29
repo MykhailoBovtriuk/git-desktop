@@ -178,6 +178,7 @@ it('every handler that writes the index waits for its turn', async () => {
     ['git:stage-files', ['file.txt']],
     ['git:unstage-files', ['file.txt']],
     ['git:discard-changes', ['file.txt']],
+    ['git:restore-to-commit', 'file.txt'],
     ['git:commit', 'message'],
     ['git:apply-patch', 'patch', { cached: true }],
     ['git:merge', 'main'],

@@ -4,6 +4,7 @@ import os from 'os';
 import type { GitStatus, FileStatus, AheadBehind } from '../../src/types';
 import { GitContext } from './context';
 import { readFile } from './files';
+import { diffArgs } from './diff-args';
 
 export async function getStatus(ctx: GitContext): Promise<GitStatus & AheadBehind> {
   const status = await ctx.ensureRepo().status();
@@ -86,6 +87,38 @@ export async function discardChanges(ctx: GitContext, paths: string[]): Promise<
   }
 }
 
+/** Undoes staged and unstaged changes alike; a file the last commit lacks is deleted. */
+export async function restoreToCommit(ctx: GitContext, filePath: string): Promise<void> {
+  const repo = ctx.ensureRepo();
+  // Without this, "[id].ts" is a pattern that also matches "i.ts".
+  const git = (...args: string[]) => repo.raw(['--literal-pathspecs', ...args]);
+  const status = await repo.status();
+  if (status.conflicted.includes(filePath)) throw new Error(`${filePath} has a merge conflict`);
+
+  if ((await ctx.hasHead()) && (await git('ls-tree', 'HEAD', '--', filePath))) {
+    await git('checkout', 'HEAD', '--', filePath);
+    return;
+  }
+
+  const oldPath = status.renamed.find(r => r.to === filePath)?.from;
+  if (oldPath) {
+    const taken = await ctx
+      .resolveRepoPath(oldPath)
+      .then(p => fs.lstat(p))
+      .catch(() => null);
+    await git(
+      'restore',
+      '--source=HEAD',
+      '--staged',
+      ...(taken ? [] : ['--worktree']),
+      '--',
+      oldPath,
+    );
+  }
+  if (status.not_added.includes(filePath)) await git('clean', '-f', '--', filePath);
+  else await git('rm', '-f', '--quiet', '--', filePath);
+}
+
 export async function commit(ctx: GitContext, message: string): Promise<string> {
   const result = await ctx.ensureRepo().commit(message);
   return result.commit;
@@ -112,19 +145,21 @@ export async function applyPatch(
   }
 }
 
-const wsArgs = (ignoreWhitespace?: boolean) => (ignoreWhitespace ? ['-w'] : []);
-
 export async function getWorkingDiff(
   ctx: GitContext,
   filePath: string,
   ignoreWhitespace = false,
+  wholeFile = false,
 ): Promise<string> {
   const git = ctx.ensureRepo();
   const status = await git.status();
   if (status.not_added.includes(filePath)) {
     return synthesizeUntrackedDiff(ctx, filePath);
   }
-  return git.diff([...wsArgs(ignoreWhitespace), '--', filePath]);
+  // An unmerged path is otherwise diffed against both sides at once, in a
+  // combined format ("@@@") that the diff view cannot parse.
+  const base = status.conflicted.includes(filePath) ? ['HEAD'] : [];
+  return git.diff([...diffArgs(ignoreWhitespace, wholeFile), ...base, '--', filePath]);
 }
 
 async function synthesizeUntrackedDiff(ctx: GitContext, filePath: string): Promise<string> {
@@ -171,6 +206,9 @@ export async function getStagedDiff(
   ctx: GitContext,
   filePath: string,
   ignoreWhitespace = false,
+  wholeFile = false,
 ): Promise<string> {
-  return ctx.ensureRepo().diff(['--cached', ...wsArgs(ignoreWhitespace), '--', filePath]);
+  return ctx
+    .ensureRepo()
+    .diff(['--cached', ...diffArgs(ignoreWhitespace, wholeFile), '--', filePath]);
 }

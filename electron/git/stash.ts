@@ -1,5 +1,6 @@
 import type { StashEntry } from '../../src/types';
 import { GitContext } from './context';
+import { diffArgs } from './diff-args';
 
 export async function getStashList(ctx: GitContext): Promise<StashEntry[]> {
   const result = await ctx.ensureRepo().raw(['stash', 'list', '--format=%gd%x00%s%x00%ai']);
@@ -71,6 +72,11 @@ export async function stashDrop(ctx: GitContext, index: number): Promise<void> {
   await ctx.ensureRepo().raw(['stash', 'drop', `stash@{${index}}`]);
 }
 
-export async function getStashDiff(ctx: GitContext, index: number): Promise<string> {
-  return ctx.ensureRepo().raw(['stash', 'show', '-p', '--unified=3', `stash@{${index}}`]);
+export async function getStashDiff(
+  ctx: GitContext,
+  index: number,
+  wholeFile = false,
+): Promise<string> {
+  const context = wholeFile ? diffArgs(false, true) : ['--unified=3'];
+  return ctx.ensureRepo().raw(['stash', 'show', '-p', ...context, `stash@{${index}}`]);
 }

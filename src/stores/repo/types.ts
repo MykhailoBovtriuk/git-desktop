@@ -74,6 +74,7 @@ export interface RepoState {
   stageHunk: (patch: string) => Promise<void>;
   unstageHunk: (patch: string) => Promise<void>;
   discardChanges: (paths: string[]) => Promise<void>;
+  restoreToCommit: (path: string) => Promise<void>;
   commit: (message: string) => Promise<void>;
   fetch: () => Promise<void>;
   pull: () => Promise<string>;

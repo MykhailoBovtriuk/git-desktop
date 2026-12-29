@@ -4,5 +4,11 @@
   "loadFailed": "Laden van het verschil is mislukt",
   "stageHunk": "Hunk stagen",
   "unstageHunk": "Hunk unstagen",
-  "whitespaceHidden": "Witruimte verborgen: regels stagen staat uit"
+  "whitespaceHidden": "Witruimte verborgen: regels stagen staat uit",
+  "unresolvedConflict": "Dit bestand heeft een onopgelost conflict.",
+  "resolveConflict": "Conflict oplossen",
+  "showLines_one": "Toon {{count}} verborgen regel ({{from}})",
+  "showLines_other": "Toon {{count}} verborgen regels ({{from}}–{{to}})",
+  "hideLines_one": "Verberg {{count}} regel ({{from}})",
+  "hideLines_other": "Verberg {{count}} regels ({{from}}–{{to}})"
 }

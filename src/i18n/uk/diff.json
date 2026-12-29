@@ -4,5 +4,15 @@
   "loadFailed": "Не вдалося завантажити різницю",
   "stageHunk": "Застейджити фрагмент",
   "unstageHunk": "Прибрати фрагмент",
-  "whitespaceHidden": "Пробіли приховано: порядкове стейджування вимкнено"
+  "whitespaceHidden": "Пробіли приховано: порядкове стейджування вимкнено",
+  "unresolvedConflict": "У файлі невирішений конфлікт.",
+  "resolveConflict": "Вирішити конфлікт",
+  "showLines_one": "Показати {{count}} прихований рядок ({{from}}–{{to}})",
+  "showLines_few": "Показати {{count}} приховані рядки ({{from}}–{{to}})",
+  "showLines_many": "Показати {{count}} прихованих рядків ({{from}}–{{to}})",
+  "showLines_other": "Показати {{count}} прихованого рядка ({{from}}–{{to}})",
+  "hideLines_one": "Сховати {{count}} рядок ({{from}}–{{to}})",
+  "hideLines_few": "Сховати {{count}} рядки ({{from}}–{{to}})",
+  "hideLines_many": "Сховати {{count}} рядків ({{from}}–{{to}})",
+  "hideLines_other": "Сховати {{count}} рядка ({{from}}–{{to}})"
 }

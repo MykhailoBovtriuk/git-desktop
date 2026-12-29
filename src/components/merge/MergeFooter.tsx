@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Button, Switch } from '../../shared/ui';
+import { Button, Switch, TruncatedText } from '../../shared/ui';
 
 interface MergeFooterProps {
   progress: string;
@@ -31,14 +31,14 @@ export function MergeFooter({
 }: MergeFooterProps) {
   const { t } = useTranslation('merge');
   return (
-    <div className="h-10 bg-mantle border-t border-surface0 flex items-center justify-between px-3 shrink-0">
-      <span className="text-subtext text-xs">
-        {progress}
+    <div className="h-10 bg-mantle border-t border-surface0 flex items-center justify-between gap-3 px-3 shrink-0">
+      <div className="flex min-w-0 gap-1 whitespace-nowrap text-subtext text-xs">
+        <TruncatedText>{progress}</TruncatedText>
         {remaining > 0 && (
-          <span className="text-red"> {t('remainingConflicts', { count: remaining })}</span>
+          <span className="shrink-0 text-red">{t('remainingConflicts', { count: remaining })}</span>
         )}
-      </span>
-      <div className="flex items-center gap-3">
+      </div>
+      <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
         {autoLabel && (
           <Switch
             checked={autoCommit}
